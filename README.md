@@ -119,6 +119,17 @@ Firebase は**各自が自分のプロジェクトを作って**使います。�
 
 Firebase の設定値（`apiKey` など）は、画面のプログラムに埋め込んで公開する前提の値で、秘密情報ではありません。
 
+### 同じ github.io のほかのページに気をつける
+
+ブラウザは、ログインの状態やトークンを **オリジン**（`https://<GitHub のユーザー名>.github.io` の部分）ごとに分けて保存します。
+GitHub Pages では、同じアカウントの**ほかのリポジトリの Pages もすべて同じオリジン**になります（`…github.io/blog/` と `…github.io/personal-dashboard/` は同じ扱い）。
+そのため、ほかの Pages で動くプログラムからは、このダッシュボードのログイン状態や、この端末に保存した Google・GitHub のトークンを読めてしまいます。
+
+- 同じアカウントのほかの Pages に、**中身をよく知らない外部のスクリプト**（広告・アクセス解析・他人が書いた HTML など）を入れないでください。
+- 心配なときは、ダッシュボード専用の GitHub アカウントで作るか、独自ドメイン（Settings → Pages → Custom domain）で公開すると、オリジンが分かれます。
+  独自ドメインにしたら、手順 6 の承認済みドメインと手順 8 の API キーの制限にも、そのドメインを追加してください。
+- 埋め込みウィジェットに同じオリジンのページを入れたときは、ダッシュボードの中身に触れられないよう、制限を強めて表示します。
+
 ---
 
 ## 自分用のダッシュボードを作る手順
@@ -426,6 +437,17 @@ python3 -m http.server 8000
 4. 別のターミナルで `public/` を配信し、<http://127.0.0.1:8000> を開きます。
    ログインボタンを押すと、エミュレーターの画面で好きなメールアドレスのテスト用アカウントを作れます。
 
+### テストを動かす
+
+ブラウザを使わずに確かめられる部分（ほかの端末の変更とのまとめ方、URL の変換、文言ファイルのキーのそろい方など）は、
+`tests/` にテストがあります。Node.js 22 以降があれば、リポジトリのルートで次を実行します（インストールは不要です）。
+
+```bash
+node --test "tests/*.test.mjs"
+```
+
+本体のファイルを直したときや、言語ファイルを足したときに実行してください。
+
 ### ファイル構成
 
 ```
@@ -435,6 +457,7 @@ public/                      GitHub Pages で公開されるファイル
   css/                       スタイル（DESIGN.md 参照）
   js/app.js                  画面の描画・編集・ドラッグ＆ドロップ
   js/storage.js              ログインと保存（Firebase）
+  js/merge.js                ほかの人・端末の変更とのまとめ方（3 方向のまとめ）
   js/embed.js                YouTube・画像（Google ドライブ・Dropbox）の URL を表示用に変換
   js/google.js               Google カレンダー・Gmail の API の呼び出し
   js/services.js             天気（Open-Meteo）・GitHub の API の呼び出し
@@ -454,6 +477,7 @@ DESIGN.md                    見た目のカスタマイズ（CSS 変数・ク�
 WIDGET.md                    アドオン（自作ウィジェット）の作り方
 firestore.rules              Firestore のセキュリティルール（コンソールに貼り付ける見本）
 firebase.json                エミュレーター用の設定
+tests/                       テスト（node --test "tests/*.test.mjs"）
 .github/workflows/pages.yml  public/ を GitHub Pages に公開する設定
 .github/workflows/sync-template.yml  本家の更新を取り込む Pull Request を作る（「本家の更新を取り込む」の A）
 .github/ISSUE_TEMPLATE/      Issue のテンプレート（バグ報告・要望）

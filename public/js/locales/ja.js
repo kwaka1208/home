@@ -53,6 +53,7 @@ export default {
   "status.savedLocal": "このブラウザに保存しました",
   "status.failed": "保存できませんでした",
   "status.synced": "ほかの人の変更を反映しました",
+  "banner.nearLimit": "保存できるデータの大きさの {percent}% まで使っています。上限を超えると保存できなくなるので、長いメモや使っていないウィジェットを整理してください。",
   "banner.localMode": "Firebase が未設定のため「ローカルモード」で動いています。データはこのブラウザにだけ保存されます（README の手順 5）。",
 
   /* ---------- ウィジェットの種類 ---------- */
@@ -431,6 +432,7 @@ export default {
   "error.unreadableData": "保存されているデータを読み取れませんでした",
   "error.sessionExpired": "ログインの有効期限が切れました。ページを再読み込みしてください。",
   "error.thisAccount": "このアカウント",
+  "error.tooLarge": "データが大きすぎて保存できません（約 {size} KB／上限 約 {max} KB）。長いメモや使っていないウィジェットを減らすと、保存できるようになります。",
   "error.permissionDenied": "{email} ではこのダッシュボードを使えません。別のアカウントでログインし直してください。（持ち主の方は、Firestore のルールに書いたメールアドレスを確認してください。）",
   "error.unavailable": "Firestore に接続できません。ネットワークを確認してください。",
   "error.noDatabase": "Firestore のデータベースが見つかりません。Firebase コンソールで Firestore Database を作成したか確認してください。",
