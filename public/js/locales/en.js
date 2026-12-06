@@ -53,6 +53,7 @@ export default {
   "status.savedLocal": "Saved in this browser",
   "status.failed": "Could not save",
   "status.synced": "Updated with changes from others",
+  "banner.nearLimit": "Your dashboard is using {percent}% of the storage limit. Once it goes over, changes can't be saved — trim long notes or remove unused widgets.",
   "banner.localMode": "Running in \"local mode\" because Firebase is not configured. Data is saved only in this browser (README step 5).",
 
   /* ---------- Widget types ---------- */
@@ -431,6 +432,7 @@ export default {
   "error.unreadableData": "Couldn't read the saved data",
   "error.sessionExpired": "Your sign-in has expired. Reload the page.",
   "error.thisAccount": "This account",
+  "error.tooLarge": "Your dashboard is too large to save (about {size} KB; the limit is about {max} KB). Shorten long notes or remove unused widgets to save again.",
   "error.permissionDenied": "{email} can't use this dashboard. Sign in with another account. (Owner: check the email addresses in your Firestore rules.)",
   "error.unavailable": "Can't connect to Firestore. Check your network.",
   "error.noDatabase": "Firestore database not found. Check that you created a Firestore Database in the Firebase console.",
