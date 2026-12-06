@@ -87,24 +87,8 @@
 
       <label class="field">
         <span class="field__label" data-i18n="dialog.type"></span>
-        <select class="input" name="type">
-          <option value="links" data-i18n="widget.links"></option>
-          <option value="note" data-i18n="widget.note"></option>
-          <option value="clock" data-i18n="widget.clock"></option>
-          <option value="search" data-i18n="widget.search"></option>
-          <option value="embed" data-i18n="typeOption.embed"></option>
-          <option value="todo" data-i18n="typeOption.todo"></option>
-          <option value="photo" data-i18n="typeOption.photo"></option>
-          <option value="calendar" data-i18n="typeOption.calendar"></option>
-          <option value="mail" data-i18n="typeOption.mail"></option>
-          <option value="weather" data-i18n="widget.weather"></option>
-          <option value="timer" data-i18n="widget.timer"></option>
-          <option value="worldclock" data-i18n="widget.worldclock"></option>
-          <option value="habit" data-i18n="widget.habit"></option>
-          <option value="github" data-i18n="typeOption.github"></option>
-          <option value="yamato" data-i18n="typeOption.yamato"></option>
-          <option value="claude" data-i18n="typeOption.claude"></option>
-        </select>
+        <!-- 選択肢は js/app.js の renderTypeOptions() が分類ごとに作る（js/widget-catalog.js） -->
+        <select class="input" name="type"></select>
       </label>
 
       <label class="field">
@@ -373,6 +357,19 @@
         <button value="ok" class="button button--primary" data-i18n="common.save"></button>
       </div>
     </form>
+  </dialog>
+
+  <!-- ウィジェットを追加：種類を分類ごとに並べて選ぶ -->
+  <dialog class="dialog dialog--wide" id="widget-picker" data-i18n-aria-label="picker.title">
+    <div class="dialog__body picker">
+      <div class="picker__head">
+        <h2 class="dialog__title" data-i18n="picker.title"></h2>
+        <button type="button" class="button button--icon button--ghost" id="widget-picker-close" data-i18n-aria-label="common.close" data-i18n-title="common.close">×</button>
+      </div>
+      <input type="search" class="input picker__search" id="widget-picker-search" autocomplete="off"
+             data-i18n-placeholder="picker.search" data-i18n-aria-label="picker.search">
+      <div class="picker__body" id="widget-picker-list"></div>
+    </div>
   </dialog>
 
   <!-- 1 行の文字入力（ToDo やカテゴリーの名前など） -->

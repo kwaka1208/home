@@ -1338,6 +1338,47 @@
   .dialog--wide { width: min(640px, calc(100vw - 2 * var(--space-4))); }
   .dialog::backdrop { background: var(--color-backdrop); }
 
+  /* ---------- ウィジェットを追加（種類を選ぶ一覧） ---------- */
+  #widget-picker { width: min(760px, calc(100vw - 2 * var(--space-4))); }
+  .picker { gap: var(--space-3); }
+  .picker__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+  .picker__head .dialog__title { margin: 0; }
+  .picker__body { display: grid; gap: var(--space-4); }
+  .picker__category { display: grid; gap: var(--space-2); }
+  .picker__category-title {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+  .picker__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: var(--space-2);
+  }
+  .picker__item {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .picker__item:hover,
+  .picker__item:focus-visible { border-color: var(--color-accent); background: var(--color-surface-hover); }
+  .picker__icon { flex: none; width: 1.5em; font-size: 1.25rem; line-height: 1.3; text-align: center; }
+  .picker__text { display: grid; gap: 2px; min-width: 0; }
+  .picker__name { font-size: var(--font-size-sm); font-weight: 600; }
+  .picker__desc { color: var(--color-text-muted); font-size: var(--font-size-xs); line-height: 1.5; }
+  .picker__needs { color: var(--color-accent); font-size: var(--font-size-xs); }
+  .picker__empty { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-sm); }
+
   .dialog__body {
     display: grid;
     gap: var(--space-4);
