@@ -103,3 +103,20 @@ export function toImageUrl(raw) {
   }
   return url.href;
 }
+
+/**
+ * 埋め込み（iframe）の sandbox の値。
+ * allow-scripts と allow-same-origin を両方付けると、ダッシュボードと同じオリジンのページは
+ * sandbox を外して、この画面のログイン情報やトークン（localStorage など）に触れてしまう。
+ * github.io では同じアカウントのほかのリポジトリの Pages も同じオリジンになるので、
+ * 同じオリジンのページには allow-same-origin を付けない（そのページは「どこでもないオリジン」で動く）。
+ */
+export function embedSandbox(url, pageOrigin) {
+  let sameOrigin = true; // URL として読めないときは、安全側に倒す
+  try {
+    sameOrigin = new URL(url).origin === pageOrigin;
+  } catch { /* 読めない URL */ }
+  return sameOrigin
+    ? "allow-scripts allow-popups allow-forms"
+    : "allow-scripts allow-same-origin allow-popups allow-forms";
+}

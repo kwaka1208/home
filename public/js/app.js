@@ -29,7 +29,8 @@
  */
 import { THEME_PRESETS, FAVICON_URL, SAVE_DELAY_MS } from "./config.js";
 import * as storage from "./storage.js";
-import { toYouTubeEmbed, toImageUrl } from "./embed.js";
+import { toYouTubeEmbed, toImageUrl, embedSandbox } from "./embed.js";
+import { mergeDashboards } from "./merge.js";
 import { CALENDAR_SCOPE, GMAIL_SCOPE, fetchCalendarEvents, fetchGmailUnread } from "./google.js";
 import { GITHUB_LISTS, describeWeather, fetchGitHub, fetchWeather, geocode } from "./services.js";
 import { addons } from "./addon-api.js";
@@ -552,6 +553,7 @@ async function saveNow() {
     const result = await storage.save(forSaving(state), storageMode, mergeDashboards);
     saving = false;
     setStatus(storageMode === "remote" ? t("status.saved") : t("status.savedLocal"));
+    if (storageMode === "remote") warnIfNearLimit();
     // ほかの人（端末）の変更とまとめて保存したときは、まとめた内容を画面にも反映する
     if (result) applyRemote(result.merged, result.json, { merged: true });
     // 保存中に届いた変更は、保存のあとで読み直して反映する（保存の途中で画面を入れ替えると、まとめ方が狂うため）
@@ -568,6 +570,19 @@ async function saveNow() {
   }
 }
 
+/** 保存できる大きさの上限に近づいたら知らせる（上限を超えると保存できなくなるため） */
+let sizeWarning = "";
+function warnIfNearLimit() {
+  const percent = Math.floor((storage.lastSavedLength() / storage.MAX_JSON_LENGTH) * 100);
+  if (percent >= 90) {
+    sizeWarning = t("banner.nearLimit", { percent });
+    showBanner(sizeWarning, "info");
+  } else if (sizeWarning) {
+    if (el.banner.textContent === sizeWarning) showBanner("");
+    sizeWarning = "";
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* ほかの人（ほかの端末）の変更を反映する                                   */
 /* ------------------------------------------------------------------ */
@@ -580,48 +595,6 @@ let pendingRemote = null; // { data, json, merged }
 let saving = false; // 保存の途中か
 let remoteDuringSave = false; // 保存の途中に、ほかの人の変更が届いたか
 let remoteRetry = null;
-
-/**
- * 3 方向のまとめ：もと（base）から自分（local）とほかの人（remote）がそれぞれ変えた内容を 1 つにする。
- * ウィジェット・タブ・設定の項目ごとに、自分が変えたものは自分の内容、変えていないものはほかの人の内容を使う。
- * 追加はどちらのものも残し、削除は相手がその間に変えていなければ消す。
- */
-function mergeDashboards(base, local, remote) {
-  const key = (v) => JSON.stringify(v ?? null);
-  const pick = (b, l, r) => (key(l) === key(b) ? r : l);
-  const byId = (list) => new Map((Array.isArray(list) ? list : []).map((x) => [x.id, x]));
-
-  /** id を持つものの一覧をまとめる（並び順は、自分が並べ替えていれば自分、そうでなければほかの人） */
-  function mergeList(bList, lList, rList, mergeItem) {
-    const b = byId(bList), l = byId(lList), r = byId(rList);
-    const ids = (a) => (Array.isArray(a) ? a.map((x) => x.id) : []);
-    const order = key(ids(lList)) !== key(ids(bList)) ? ids(lList) : ids(rList);
-    for (const id of [...ids(lList), ...ids(rList)]) if (!order.includes(id)) order.push(id);
-    const out = [];
-    for (const id of order) {
-      const bi = b.get(id), li = l.get(id), ri = r.get(id);
-      if (li && ri) out.push(mergeItem ? mergeItem(bi, li, ri) : pick(bi, li, ri));
-      else if (li) { if (!bi || key(li) !== key(bi)) out.push(li); } // ほかの人が消した：自分が変えていなければ消す
-      else if (ri) { if (!bi || key(ri) !== key(bi)) out.push(ri); } // 自分が消した：ほかの人が変えていなければ消す
-    }
-    return out;
-  }
-
-  const settings = { ...remote.settings };
-  for (const k of new Set([...Object.keys(local.settings || {}), ...Object.keys(remote.settings || {})])) {
-    settings[k] = pick(base.settings?.[k], local.settings?.[k], remote.settings?.[k]);
-  }
-  return {
-    ...remote,
-    title: pick(base.title, local.title, remote.title),
-    settings,
-    pages: mergeList(base.pages, local.pages, remote.pages, (b, l, r) => ({
-      ...r,
-      name: pick(b?.name, l.name, r.name),
-      widgets: mergeList(b?.widgets, l.widgets, r.widgets),
-    })),
-  };
-}
 
 /** 入力中・ダイアログ・ドラッグ中など、描き直すと操作の邪魔になるとき */
 function isBusy() {
@@ -691,6 +664,18 @@ function commit({ rerender = true } = {}) {
   if (rerender) render();
   scheduleSave();
 }
+
+/*
+ * スマホでは、ほかのアプリに切り替えるとタイマーが止まり、そのまま閉じられることがある
+ * （beforeunload も呼ばれないことが多い）。画面が隠れたときに、待たずにすぐ保存する。
+ */
+function flushSave() {
+  if (saveTimer) saveNow();
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") flushSave();
+});
+window.addEventListener("pagehide", flushSave);
 
 window.addEventListener("beforeunload", (event) => {
   if (saveTimer) {
@@ -1414,7 +1399,8 @@ function renderEmbed(widget) {
     title: widget.title || t("widget.embed"),
     loading: "lazy",
     referrerpolicy: "no-referrer",
-    sandbox: "allow-scripts allow-same-origin allow-popups allow-forms",
+    // ダッシュボードと同じオリジンのページは、allow-same-origin を付けると sandbox を外せてしまうので付けない
+    sandbox: embedSandbox(url, location.origin),
   });
   // 高さはタイル表示では段に合わせ、「中身に合わせる」表示のときだけこの値を使う
   frame.style.setProperty("--embed-height", `${Math.min(Math.max(Number(widget.height) || 400, 120), 1600)}px`);
@@ -3614,6 +3600,9 @@ async function openDashboard(user) {
     storageMode = result.mode;
     state = withPersonal(normalize(result.data));
     pickInitialPage();
+    // まだ保存したことがない（初期レイアウト）・共有を始めたばかりのときは、今の画面の内容を「もと」にする。
+    // こうしておくと、その間にほかの端末（人）が先に保存していても、上書きせずに両方の変更をまとめられる
+    if (storageMode === "remote" && !storage.hasBase()) storage.setBase(JSON.stringify(forSaving(state)));
   } catch (err) {
     // 許可がない・設定漏れなど。データを上書きしないよう、画面は出さない
     showSignedOut();
