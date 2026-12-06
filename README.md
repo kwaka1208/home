@@ -459,6 +459,7 @@ public/                      GitHub Pages で公開されるファイル
   js/storage.js              ログインと保存（Firebase）
   js/merge.js                ほかの人・端末の変更とのまとめ方（3 方向のまとめ）
   js/claude.js               Claude のセッションの URL の読み取り・並べ方
+  js/widget-catalog.js       「ウィジェットを追加」の分類とアイコン
   js/embed.js                YouTube・画像（Google ドライブ・Dropbox）の URL を表示用に変換
   js/google.js               Google カレンダー・Gmail の API の呼び出し
   js/services.js             天気（Open-Meteo）・GitHub の API の呼び出し

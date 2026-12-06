@@ -31,6 +31,9 @@ const TYPE_PATTERN = /^[a-z][a-z0-9-]{1,30}$/;
  * @param {number} [def.fixedRows]       高さを固定する段数
  * @param {(widget: object) => void} [def.normalize]  読み込んだデータの補正（設定欄の値は自動で補正済み）
  * @param {string} [def.css]             このウィジェット用の CSS（そのまま読み込まれる）
+ * @param {string | Record<string, string>} [def.description]  「ウィジェットを追加」の一覧に出す短い説明
+ * @param {string} [def.icon]            「ウィジェットを追加」の一覧に出すアイコン（絵文字 1 文字など）
+ * @param {string} [def.category]        並べる分類（basic / time / work / media / life。省略すると「アドオン」）
  */
 export function registerWidget(def) {
   if (!def || typeof def !== "object") throw new Error("registerWidget：定義（オブジェクト）を渡してください");

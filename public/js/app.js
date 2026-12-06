@@ -38,9 +38,11 @@ import {
 import { CALENDAR_SCOPE, GMAIL_SCOPE, fetchCalendarEvents, fetchGmailUnread } from "./google.js";
 import { GITHUB_LISTS, describeWeather, fetchGitHub, fetchWeather, geocode } from "./services.js";
 import { addons } from "./addon-api.js";
+import { WIDGET_ICONS, WIDGET_NEEDS, catalogWithAddons, filterTypes } from "./widget-catalog.js";
 import { LANGUAGES, applyI18n, language, locale, localized, setLanguage, t } from "./i18n.js";
 
 /** ウィジェットの種類 → 表示名のキー（locales/*.js）。アドオンの種類は installAddon() で足す */
+const ADDON_TYPE = "addon"; // WIDGET_TYPES での、アドオンの種類の印
 const WIDGET_TYPES = {
   links: "widget.links",
   note: "widget.note",
@@ -158,6 +160,9 @@ const el = {
   linkDialog: $("#link-dialog"),
   linkForm: $("#link-form"),
   linkDelete: $("#link-delete"),
+  widgetPicker: $("#widget-picker"),
+  pickerSearch: $("#widget-picker-search"),
+  pickerList: $("#widget-picker-list"),
   sessionDialog: $("#session-dialog"),
   sessionForm: $("#session-form"),
   sessionDelete: $("#session-delete"),
@@ -776,7 +781,7 @@ function render() {
   const nodes = widgets().map(renderWidget);
   if (editing) {
     nodes.push(
-      h("button", { type: "button", class: "widget-add", onclick: () => openWidgetDialog(null) }, t("dashboard.addWidget")),
+      h("button", { type: "button", class: "widget-add", onclick: openWidgetPicker }, t("dashboard.addWidget")),
     );
   }
   if (widgets().length === 0 && !editing) {
@@ -3386,7 +3391,7 @@ function updateWidgetFormVisibility() {
 el.widgetForm.elements.type.addEventListener("change", updateWidgetFormVisibility);
 el.widgetForm.elements.embedUrl.addEventListener("input", updateWidgetFormVisibility);
 
-function openWidgetDialog(widgetId) {
+function openWidgetDialog(widgetId, { type = "links" } = {}) {
   editingWidgetId = widgetId;
   const widget = widgets().find((w) => w.id === widgetId);
   const f = el.widgetForm.elements;
@@ -3396,7 +3401,7 @@ function openWidgetDialog(widgetId) {
   if (widget && ![...f.type.options].some((o) => o.value === widget.type)) {
     f.type.append(h("option", { value: widget.type }, t("dialog.missingAddon", { type: widget.type })));
   }
-  f.type.value = widget?.type || "links";
+  f.type.value = widget?.type || type;
   f.type.disabled = Boolean(widget); // 種類は作成時のみ選べる
   f.title.value = widget?.title ?? "";
   f.size.value = widget?.size || "m";
@@ -3918,7 +3923,6 @@ init();
 let addonLoadError = "";
 
 /** 種類の表示名（知らない種類なら type をそのまま） */
-const ADDON_TYPE = "addon"; // WIDGET_TYPES での、アドオンの種類の印
 
 function typeName(type) {
   if (WIDGET_TYPES[type] === ADDON_TYPE) return localized(addons.get(type)?.name) || type;
@@ -3944,12 +3948,95 @@ async function loadAddons() {
   renderAddonForm();
 }
 
-/** 編集画面に、アドオンの「種類」の選択肢と設定欄を（今の言語で）入れる */
-function renderAddonForm() {
+/* ------------------------------------------------------------------ */
+/* ウィジェットを追加：種類を分類ごとに並べて選ぶ（js/widget-catalog.js）     */
+/* ------------------------------------------------------------------ */
+
+/** 登録済みのアドオン（組み込みと同じ名前で断られたものは除く） */
+function installedAddons() {
+  return [...addons.values()].filter((def) => WIDGET_TYPES[def.type] === ADDON_TYPE);
+}
+
+function widgetCatalog() {
+  return catalogWithAddons(installedAddons());
+}
+
+function typeIcon(type) {
+  return WIDGET_ICONS[type] || (typeof addons.get(type)?.icon === "string" ? addons.get(type).icon : "🧩");
+}
+
+function typeDescription(type) {
+  if (WIDGET_TYPES[type] === ADDON_TYPE) return localized(addons.get(type)?.description) || "";
+  return t(`picker.desc.${type}`);
+}
+
+/** 編集画面の「種類」の選択肢を、分類ごと（optgroup）に作る */
+function renderTypeOptions() {
   const select = el.widgetForm.elements.type;
-  for (const option of [...select.options]) if (option.dataset.addon) option.remove();
-  const installed = [...addons.values()].filter((def) => WIDGET_TYPES[def.type] === ADDON_TYPE);
-  select.append(...installed.map((def) => h("option", { value: def.type, dataset: { addon: "1" } }, localized(def.name))));
+  const current = select.value;
+  select.replaceChildren(...widgetCatalog().map((category) =>
+    h("optgroup", { label: t(`category.${category.id}`) },
+      ...category.types.map((type) => h("option", { value: type }, typeName(type))))));
+  if (current && [...select.options].some((o) => o.value === current)) select.value = current;
+}
+
+function openWidgetPicker() {
+  el.pickerSearch.value = "";
+  renderWidgetPicker();
+  el.widgetPicker.showModal();
+  el.pickerSearch.focus();
+}
+
+function pickWidgetType(type) {
+  el.widgetPicker.close();
+  openWidgetDialog(null, { type });
+}
+
+function renderWidgetPicker() {
+  const query = el.pickerSearch.value;
+  const sections = [];
+  for (const category of widgetCatalog()) {
+    const types = filterTypes(category.types, query, (type) => `${typeName(type)} ${typeDescription(type)}`);
+    if (!types.length) continue;
+    sections.push(h("section", { class: "picker__category" },
+      h("h3", { class: "picker__category-title" }, t(`category.${category.id}`)),
+      h("div", { class: "picker__grid" }, ...types.map((type) => {
+        const needs = WIDGET_NEEDS[type];
+        return h("button", {
+          type: "button",
+          class: "picker__item",
+          dataset: { type },
+          onclick: () => pickWidgetType(type),
+        },
+        h("span", { class: "picker__icon", "aria-hidden": "true" }, typeIcon(type)),
+        h("span", { class: "picker__text" },
+          h("span", { class: "picker__name" }, typeName(type)),
+          h("span", { class: "picker__desc" }, typeDescription(type)),
+          needs ? h("span", { class: "picker__needs" }, t(`picker.needs.${needs}`)) : null));
+      }))));
+  }
+  el.pickerList.replaceChildren(...(sections.length ? sections : [h("p", { class: "picker__empty" }, t("picker.noMatch"))]));
+}
+
+el.pickerSearch.addEventListener("input", renderWidgetPicker);
+el.pickerSearch.addEventListener("keydown", (event) => {
+  // Enter：絞り込んだ先頭の種類を選ぶ
+  if (event.key === "Enter" && !event.isComposing && event.keyCode !== 229) {
+    event.preventDefault();
+    const first = $(".picker__item", el.pickerList);
+    if (first) pickWidgetType(first.dataset.type);
+  }
+});
+$("#widget-picker-close").addEventListener("click", () => el.widgetPicker.close());
+// 外側（背景）を押したら閉じる
+el.widgetPicker.addEventListener("click", (event) => {
+  if (event.target === el.widgetPicker) el.widgetPicker.close();
+});
+
+/** 編集画面に、「種類」の選択肢とアドオンの設定欄を（今の言語で）入れる */
+function renderAddonForm() {
+  renderTypeOptions();
+  const installed = installedAddons();
   $("#addon-fields").replaceChildren(...installed.flatMap((def) => def.fields.map((field) => renderAddonField(def.type, field))));
   updateWidgetFormVisibility();
 }

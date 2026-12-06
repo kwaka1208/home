@@ -120,6 +120,7 @@ tokens  <  base  <  layout  <  components  <  themes  <  custom
 | `.app-header`, `.app-header__title` | 上部のヘッダー / ダッシュボード名 |
 | `.app-footer`, `.app-footer__link`, `.app-footer__version` | 画面の下に固定したフッター / このテンプレートの GitHub へのリンク（アイコン） / バージョン番号 |
 | `.dashboard` | ウィジェットを並べるグリッド |
+| `.picker`, `.picker__category`, `.picker__item`, `.picker__icon`, `.picker__name`, `.picker__desc` | 「ウィジェットを追加」の一覧 / 分類 / 種類のカード / アイコン / 名前 / 説明 |
 | `.widget`, `.widget--links` / `--note` / `--clock` / `--search` / `--embed` など | ウィジェット（種類別。アドオンは `.widget--アドオンの type`） |
 | `.widget[data-size="s"]`（`m` `l` `xl`） | 幅ごと |
 | `.widget[data-rows="1"]`（`2` `3` `4`） | 高さ（段数）ごと |

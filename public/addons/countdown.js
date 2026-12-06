@@ -9,6 +9,9 @@ import { registerWidget } from "../js/addon-api.js";
 registerWidget({
   type: "countdown",
   name: { ja: "カウントダウン", en: "Countdown" },
+  description: { ja: "決めた日まであと何日かを表示", en: "Days left until a date" },
+  icon: "⏳",
+  category: "time", // 「ウィジェットを追加」の一覧で「時間・予定」に並べる
   defaultRows: 1,
 
   // 編集画面の設定欄。値は widget.date・widget.label に保存される
