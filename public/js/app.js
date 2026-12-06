@@ -31,12 +31,18 @@ import { THEME_PRESETS, FAVICON_URL, SAVE_DELAY_MS } from "./config.js";
 import * as storage from "./storage.js";
 import { toYouTubeEmbed, toImageUrl, embedSandbox } from "./embed.js";
 import { mergeDashboards } from "./merge.js";
+import {
+  CLAUDE_NEW_CHAT_URL, CLAUDE_NEW_CODE_URL, cleanSessionTitle, nextStatus, normalizeSessions, parseClaudeUrl,
+  sameSession, sortSessions,
+} from "./claude.js";
 import { CALENDAR_SCOPE, GMAIL_SCOPE, fetchCalendarEvents, fetchGmailUnread } from "./google.js";
 import { GITHUB_LISTS, describeWeather, fetchGitHub, fetchWeather, geocode } from "./services.js";
 import { addons } from "./addon-api.js";
+import { WIDGET_ICONS, WIDGET_NEEDS, catalogWithAddons, filterTypes } from "./widget-catalog.js";
 import { LANGUAGES, applyI18n, language, locale, localized, setLanguage, t } from "./i18n.js";
 
 /** ウィジェットの種類 → 表示名のキー（locales/*.js）。アドオンの種類は installAddon() で足す */
+const ADDON_TYPE = "addon"; // WIDGET_TYPES での、アドオンの種類の印
 const WIDGET_TYPES = {
   links: "widget.links",
   note: "widget.note",
@@ -53,13 +59,14 @@ const WIDGET_TYPES = {
   habit: "widget.habit",
   github: "widget.github",
   yamato: "widget.yamato",
+  claude: "widget.claude",
 };
 const DEFAULT_TODO_CATEGORIES = ["todo.category.work", "todo.category.private"]; // 文言のキー
 /** ウィジェットの高さ（段数）の選択肢と、種類ごとの初期値 */
 const ROW_OPTIONS = [1, 2, 3, 4];
 const DEFAULT_ROWS = {
   links: 2, note: 2, clock: 1, search: 1, embed: 2, todo: 3, photo: 2, calendar: 3, mail: 1,
-  weather: 2, timer: 2, worldclock: 2, habit: 2, github: 3, yamato: 2,
+  weather: 2, timer: 2, worldclock: 2, habit: 2, github: 3, yamato: 2, claude: 3,
 };
 /** Google の API を使うウィジェット */
 const GOOGLE_WIDGETS = ["calendar", "mail"];
@@ -90,6 +97,7 @@ const MIN_SIZE = {
   timer: { rows: 2 },                // 1 段だと開始ボタンが隠れる
   habit: { size: "m", rows: 2 },     // 習慣 × 日付の表
   github: { rows: 2 },
+  claude: { rows: 2 },
 };
 
 /** 高さ（段数）を固定する種類。1 行で使うものは、段を増やしても空白が増えるだけなので選べなくする */
@@ -135,6 +143,7 @@ const el = {
   tabs: $("#tabs"),
   filter: $("#filter"),
   editToggle: $("#edit-toggle"),
+  addWidgetOpen: $("#add-widget-open"),
   settingsOpen: $("#settings-open"),
   modeToggle: $("#mode-toggle"),
   sharedBadge: $("#shared-badge"),
@@ -152,6 +161,12 @@ const el = {
   linkDialog: $("#link-dialog"),
   linkForm: $("#link-form"),
   linkDelete: $("#link-delete"),
+  widgetPicker: $("#widget-picker"),
+  pickerSearch: $("#widget-picker-search"),
+  pickerList: $("#widget-picker-list"),
+  sessionDialog: $("#session-dialog"),
+  sessionForm: $("#session-form"),
+  sessionDelete: $("#session-delete"),
   settingsDialog: $("#settings-dialog"),
   settingsForm: $("#settings-form"),
   themePicker: $("#theme-picker"),
@@ -502,15 +517,20 @@ async function renamePage(p) {
 
 function deletePage(p) {
   if (state.pages.length <= 1) return;
-  const count = p.widgets.length;
-  const extra = count ? t("tab.deleteConfirmWidgets", { n: count }) : "";
-  if (!confirm(t("tab.deleteConfirm", { name: p.name }) + extra)) return;
+  const index = state.pages.indexOf(p);
+  const wasActive = activePageId === p.id;
   state.pages = state.pages.filter((x) => x.id !== p.id);
-  if (activePageId === p.id) {
-    activePageId = state.pages[0].id;
+  if (wasActive) {
+    activePageId = state.pages[Math.max(0, index - 1)].id;
     updatePageHash();
   }
   commit();
+  showUndo(t("tab.deleted", { name: p.name, n: p.widgets.length }), () => {
+    if (state.pages.some((x) => x.id === p.id)) return;
+    state.pages.splice(Math.min(index, state.pages.length), 0, p);
+    commit();
+    if (wasActive) switchPage(p.id);
+  });
 }
 
 // Alt（Mac は option）＋数字キーでタブを切り替え
@@ -688,11 +708,29 @@ window.addEventListener("beforeunload", (event) => {
 /* 描画                                                                 */
 /* ================================================================== */
 
+/*
+ * スマートフォンの幅（1 列）では、タイル表示の段の高さを使うと、中身が少ないウィジェットに大きな空白ができる。
+ * そのため狭い画面では、設定に関係なく「中身に合わせる」で表示する（保存する設定は変えない）。
+ * 幅の値は css/layout.css の「スマートフォン：1 列」と合わせる。
+ */
+const narrowQuery = matchMedia("(max-width: 640px)");
+let layoutSetting = "tile";
+
+function isFlowLayout() {
+  return layoutSetting === "flow" || narrowQuery.matches;
+}
+
+function applyLayout() {
+  if (isFlowLayout()) el.root.dataset.layout = "flow";
+  else delete el.root.dataset.layout;
+}
+narrowQuery.addEventListener?.("change", applyLayout);
+
 function applySettings(settings = state.settings) {
   const { mode, preset, density, layout } = settings;
   if (setLanguage(settings.language)) onLanguageChanged();
-  if (layout === "flow") el.root.dataset.layout = "flow";
-  else delete el.root.dataset.layout;
+  layoutSetting = layout === "flow" ? "flow" : "tile";
+  applyLayout();
   if (mode === "light" || mode === "dark") el.root.dataset.mode = mode;
   else delete el.root.dataset.mode;
   if (preset) el.root.dataset.preset = preset;
@@ -767,7 +805,7 @@ function render() {
   const nodes = widgets().map(renderWidget);
   if (editing) {
     nodes.push(
-      h("button", { type: "button", class: "widget-add", onclick: () => openWidgetDialog(null) }, t("dashboard.addWidget")),
+      h("button", { type: "button", class: "widget-add", onclick: openWidgetPicker }, t("dashboard.addWidget")),
     );
   }
   if (widgets().length === 0 && !editing) {
@@ -788,6 +826,25 @@ function render() {
     $(focusAfterRender)?.focus();
     focusAfterRender = null;
   }
+  if (revealAfterRender) {
+    revealWidget(revealAfterRender);
+    revealAfterRender = null;
+  }
+}
+
+/** 描き直したあとに見せるウィジェット（追加した・元に戻したとき） */
+let revealAfterRender = null;
+
+/** ウィジェットが見える位置までスクロールし、少しのあいだ目立たせる */
+function revealWidget(id) {
+  const node = el.dashboard.querySelector(`.widget[data-id="${CSS.escape(id)}"]`);
+  if (!node) return;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  node.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest" });
+  node.classList.remove("is-new");
+  void node.offsetWidth; // アニメーションをやり直す
+  node.classList.add("is-new");
+  node.addEventListener("animationend", () => node.classList.remove("is-new"), { once: true });
 }
 
 function renderWidget(widget) {
@@ -803,14 +860,19 @@ function renderWidget(widget) {
 
   const tools = h("div", { class: "widget__tools" });
   // 編集モードでなくても出しておくボタン（リンク集の「＋」）
-  const quickTools = widget.type === "links"
+  // 編集モードでなくても出す「＋」（リンク集・Claude のセッション）
+  const quickAdd = {
+    links: { label: t("link.add"), run: () => openLinkDialog(widget.id, null) },
+    claude: { label: t("claude.add"), run: () => openSessionDialog(widget.id, null) },
+  }[widget.type];
+  const quickTools = quickAdd
     ? h("div", { class: "widget__tools widget__tools--always" },
       h("button", {
         type: "button",
         class: "button button--small button--ghost",
-        title: t("link.add"),
-        "aria-label": t("link.add"),
-        onclick: () => openLinkDialog(widget.id, null),
+        title: quickAdd.label,
+        "aria-label": quickAdd.label,
+        onclick: quickAdd.run,
       }, "＋"))
     : null;
   if (widget.type === "todo") {
@@ -906,7 +968,7 @@ function sizeForColumns(n, current, type, spans) {
 }
 
 function startResize(event, widget, section) {
-  if (!editing || state.settings.layout === "flow" || event.button > 0) return;
+  if (!editing || isFlowLayout() || event.button > 0) return;
   event.preventDefault();
   const handle = event.currentTarget;
   handle.setPointerCapture(event.pointerId);
@@ -975,6 +1037,7 @@ function renderWidgetBody(widget) {
     case "habit": return renderHabit(widget);
     case "github": return renderGitHub(widget);
     case "yamato": return renderYamato(widget);
+    case "claude": return renderClaude(widget);
     default: return renderAddonWidget(widget);
   }
 }
@@ -1371,6 +1434,172 @@ function renderYamato(widget) {
 
   return h("div", { class: "yamato" }, form, note, urls, recentList);
 }
+
+/* ================================================================== */
+/* Claude のセッション                                                   */
+/* ================================================================== */
+/*
+ * claude.ai のチャットや Claude Code のセッションの URL を登録して、状態（進行中・確認待ち・完了）と
+ * メモで整理する。一覧を読める公開の API がないので、登録は手動（＋・URL のドラッグ＆ドロップ）。
+ * 状態の札を押すと、進行中 → 確認待ち → 完了 の順に切り替わる。
+ */
+
+/** 完了したものを表示しているウィジェット（保存しない表示状態） */
+const claudeShowDone = new Set();
+
+const CLAUDE_KIND_LABELS = {
+  code: "claude.kind.code", chat: "claude.kind.chat", project: "claude.kind.project",
+  artifact: "claude.kind.artifact", claude: "claude.kind.claude", other: "claude.kind.other",
+};
+
+/** 名前がないときの表示名（例：Code session_01Ha…） */
+function sessionLabel(session) {
+  if (session.title) return session.title;
+  const parsed = parseClaudeUrl(session.url);
+  if (!parsed) return session.url;
+  if (parsed.kind === "other") return hostname(parsed.url);
+  const kind = t(CLAUDE_KIND_LABELS[parsed.kind]);
+  return parsed.id ? `${kind} ${parsed.id.length > 14 ? `${parsed.id.slice(0, 14)}…` : parsed.id}` : kind;
+}
+
+function renderClaude(widget) {
+  const newTab = state.settings.openInNewTab;
+  const target = newTab ? "_blank" : null;
+  const starters = h("div", { class: "claude__start" },
+    h("a", { class: "button button--small", href: CLAUDE_NEW_CHAT_URL, target, rel: "noopener noreferrer" }, t("claude.newChat")),
+    h("a", { class: "button button--small", href: CLAUDE_NEW_CODE_URL, target, rel: "noopener noreferrer" }, t("claude.newCode")),
+  );
+
+  const sessions = sortSessions(widget.sessions);
+  const open = sessions.filter((s) => s.status !== "done");
+  const done = sessions.filter((s) => s.status === "done");
+  const showDone = claudeShowDone.has(widget.id);
+
+  const item = (session) => {
+    const parsed = parseClaudeUrl(session.url);
+    const meta = [
+      parsed ? t(CLAUDE_KIND_LABELS[parsed.kind]) : "",
+      session.updated ? relativeTime(new Date(session.updated)) : "",
+    ].filter(Boolean).join(" · ");
+    return h("li", { class: "claude-session", dataset: { status: session.status } },
+      h("button", {
+        type: "button",
+        class: "claude-session__status",
+        title: t("claude.changeStatus"),
+        "aria-label": t("claude.statusAria", { status: t(`claude.status.${session.status}`), next: t(`claude.status.${nextStatus(session.status)}`) }),
+        onclick: () => {
+          session.status = nextStatus(session.status);
+          session.updated = Date.now();
+          commit();
+        },
+      }, t(`claude.status.${session.status}`)),
+      h("div", { class: "claude-session__main" },
+        h("a", { class: "claude-session__title", href: session.url, target, rel: "noopener noreferrer", title: session.url },
+          sessionLabel(session)),
+        h("span", { class: "claude-session__meta" }, meta),
+        session.note ? h("p", { class: "claude-session__note" }, session.note) : null,
+      ),
+      h("button", {
+        type: "button",
+        class: "button button--small button--ghost claude-session__edit",
+        title: t("claude.edit"),
+        "aria-label": t("claude.edit"),
+        onclick: () => openSessionDialog(widget.id, session.id),
+      }, "✎"),
+    );
+  };
+
+  const body = [starters];
+  if (!widget.sessions.length) {
+    body.push(h("p", { class: "widget__empty claude__empty" }, t("claude.empty")));
+  } else {
+    body.push(open.length
+      ? h("ul", { class: "claude__list" }, ...open.map(item))
+      : h("p", { class: "claude__empty" }, t("claude.allDone")));
+    if (done.length) {
+      body.push(h("button", {
+        type: "button",
+        class: "claude__done-toggle",
+        "aria-expanded": String(showDone),
+        onclick: () => {
+          if (showDone) claudeShowDone.delete(widget.id);
+          else claudeShowDone.add(widget.id);
+          render();
+        },
+      }, t(showDone ? "claude.hideDone" : "claude.showDone", { n: done.length })));
+      if (showDone) body.push(h("ul", { class: "claude__list claude__list--done" }, ...done.map(item)));
+    }
+  }
+  return h("div", { class: "claude" }, ...body);
+}
+
+/** セッションを足す（同じ URL がすでにあれば足さずに false） */
+function addSession(widget, { url, title = "", status = "active", note = "" }) {
+  if (widget.sessions.some((s) => sameSession(s.url, url))) return false;
+  widget.sessions.push({ id: uid(), url, title, status, note, updated: Date.now() });
+  return true;
+}
+
+let sessionTarget = { widgetId: null, sessionId: null };
+
+function openSessionDialog(widgetId, sessionId, { url = "", title = "" } = {}) {
+  sessionTarget = { widgetId, sessionId };
+  const widget = widgets().find((w) => w.id === widgetId);
+  const session = widget?.sessions.find((s) => s.id === sessionId);
+  const f = el.sessionForm.elements;
+  $("#session-dialog-title").textContent = session ? t("claude.editTitle") : t("claude.add");
+  f.url.value = session?.url || url;
+  f.title.value = session?.title || title;
+  f.status.value = session?.status || "active";
+  f.note.value = session?.note || "";
+  f.url.setCustomValidity("");
+  el.sessionDelete.hidden = !session;
+  el.sessionDialog.returnValue = "";
+  el.sessionDialog.showModal();
+  if (!session && url) f.title.focus();
+}
+
+el.sessionForm.addEventListener("submit", (event) => {
+  if (event.submitter?.value !== "ok") return;
+  const f = el.sessionForm.elements;
+  const parsed = parseClaudeUrl(f.url.value);
+  const widget = widgets().find((w) => w.id === sessionTarget.widgetId);
+  let message = "";
+  if (!parsed) message = t("link.invalidUrl");
+  else if (widget?.sessions.some((s) => s.id !== sessionTarget.sessionId && sameSession(s.url, parsed.url))) message = t("claude.duplicate");
+  if (message) {
+    event.preventDefault();
+    f.url.setCustomValidity(message);
+    f.url.reportValidity();
+  }
+});
+el.sessionForm.elements.url.addEventListener("input", () => el.sessionForm.elements.url.setCustomValidity(""));
+
+el.sessionDialog.addEventListener("close", () => {
+  if (el.sessionDialog.returnValue !== "ok") return;
+  const widget = widgets().find((w) => w.id === sessionTarget.widgetId);
+  const f = el.sessionForm.elements;
+  const parsed = parseClaudeUrl(f.url.value);
+  if (!widget || !parsed) return;
+  const values = {
+    url: parsed.url,
+    title: f.title.value.trim().slice(0, 120),
+    status: f.status.value,
+    note: f.note.value.trim().slice(0, 500),
+  };
+  const session = widget.sessions.find((s) => s.id === sessionTarget.sessionId);
+  if (session) Object.assign(session, values, { updated: Date.now() });
+  else addSession(widget, values);
+  commit();
+});
+
+el.sessionDelete.addEventListener("click", () => {
+  const widget = widgets().find((w) => w.id === sessionTarget.widgetId);
+  if (!widget) return;
+  widget.sessions = widget.sessions.filter((s) => s.id !== sessionTarget.sessionId);
+  el.sessionDialog.close("deleted");
+  commit();
+});
 
 function renderEmbed(widget) {
   // YouTube の URL は、そのまま貼れば埋め込み用のプレーヤーに変換する
@@ -2332,10 +2561,17 @@ function renderHabit(widget) {
           h("button", {
             type: "button", class: "button button--small button--ghost button--danger", "aria-label": t("habit.deleteAria", { name: habit.name }), title: t("common.delete"),
             onclick: () => {
-              if (!confirm(t("habit.deleteConfirm", { name: habit.name }))) return;
+              const index = widget.habits.indexOf(habit);
+              const log = widget.log[habit.id];
               widget.habits = widget.habits.filter((x) => x.id !== habit.id);
               delete widget.log[habit.id];
               commit();
+              showUndo(t("habit.deleted", { name: habit.name }), () => {
+                if (widget.habits.some((x) => x.id === habit.id)) return;
+                widget.habits.splice(Math.min(index, widget.habits.length), 0, habit);
+                if (log) widget.log[habit.id] = log;
+                commit();
+              });
             },
           }, "×"),
         ),
@@ -2483,6 +2719,14 @@ function renderGitHubLists({ lists }) {
  * fill：編集ダイアログに今の値を入れる（widget が null なら初期値）/ save：ダイアログの値を保存
  */
 const WIDGET_FORMS = {
+  claude: {
+    init: (w) => { w.sessions = []; },
+    normalize: (w) => {
+      w.sessions = normalizeSessions(w.sessions).map((s) => ({ ...s, id: s.id || uid() }));
+    },
+    fill: () => {},
+    save: () => {},
+  },
   yamato: {
     init: (w) => { w.recent = []; },
     normalize: (w) => {
@@ -2782,12 +3026,18 @@ async function renameTodoCategory(widget, cat) {
 }
 
 function deleteTodoCategory(widget, cat) {
-  const count = widget.items.filter((i) => i.categoryId === cat.id).length;
-  const extra = count ? t("todo.deleteCategoryTodos", { n: count }) : "";
-  if (!confirm(t("todo.deleteCategoryConfirm", { name: cat.name }) + extra)) return;
+  const index = widget.categories.indexOf(cat);
+  // 消す ToDo は、元の位置ごと覚えておく（元に戻すとき同じ並びにする）
+  const removed = widget.items.map((item, i) => [i, item]).filter(([, item]) => item.categoryId === cat.id);
   widget.categories = widget.categories.filter((c) => c.id !== cat.id);
   widget.items = widget.items.filter((i) => i.categoryId !== cat.id);
   commit();
+  showUndo(t("todo.categoryDeleted", { name: cat.name, n: removed.length }), () => {
+    if (widget.categories.some((c) => c.id === cat.id)) return;
+    widget.categories.splice(Math.min(index, widget.categories.length), 0, cat);
+    for (const [i, item] of removed) widget.items.splice(Math.min(i, widget.items.length), 0, item);
+    commit();
+  });
 }
 
 /* ================================================================== */
@@ -2823,7 +3073,12 @@ function askText({ title, label, value, allowEmpty = false }) {
 let internalDrag = false; // このページの中で始まったドラッグは対象外
 let toastTimer = null;
 
-function showToast(message, action) {
+/** 消したことを知らせ、「元に戻す」を出す（確認の小窓の代わり。少し長めに表示する） */
+function showUndo(message, undo) {
+  showToast(message, { label: t("common.undo"), run: undo }, 8000);
+}
+
+function showToast(message, action, duration = 4000) {
   clearTimeout(toastTimer);
   el.toast.replaceChildren(h("span", {}, message));
   if (action) {
@@ -2834,7 +3089,7 @@ function showToast(message, action) {
     }, action.label));
   }
   el.toast.hidden = false;
-  toastTimer = setTimeout(() => { el.toast.hidden = true; }, 4000);
+  toastTimer = setTimeout(() => { el.toast.hidden = true; }, duration);
 }
 
 function hasLinkData(dataTransfer) {
@@ -2889,7 +3144,7 @@ document.addEventListener("dragover", (event) => {
   if (event.target.closest?.("input, textarea, dialog")) return; // 入力欄への文字のドロップはそのまま
   // ページ外へ移動してしまわないよう、どこでも既定の動作は止める
   event.preventDefault();
-  const target = event.target.closest?.(".widget--links, .widget--embed, .widget--photo") || null;
+  const target = event.target.closest?.(".widget--links, .widget--embed, .widget--photo, .widget--claude") || null;
   event.dataTransfer.dropEffect = target ? "copy" : "none";
   setDropTarget(target);
 });
@@ -2903,7 +3158,7 @@ document.addEventListener("drop", (event) => {
   if (event.target.closest?.("input, textarea, dialog")) return;
   event.preventDefault();
   setDropTarget(null);
-  const target = event.target.closest?.(".widget--links, .widget--embed, .widget--photo");
+  const target = event.target.closest?.(".widget--links, .widget--embed, .widget--photo, .widget--claude");
   const widget = target && widgets().find((w) => w.id === target.dataset.id);
   if (!widget) return;
 
@@ -2921,6 +3176,28 @@ document.addEventListener("drop", (event) => {
   const link = readDroppedLink(event.dataTransfer);
   if (!link) {
     showToast(t("link.unreadable"));
+    return;
+  }
+  // Claude のセッション：ページ名がわかればそのまま、わからなければ名前を入力できる画面を開く
+  if (widget.type === "claude") {
+    const parsed = parseClaudeUrl(link.url);
+    const name = widget.title || t("widget.claude");
+    if (widget.sessions.some((s) => sameSession(s.url, link.url))) {
+      showToast(t("link.duplicate", { name }));
+      return;
+    }
+    const title = cleanSessionTitle(link.title);
+    if (!title) {
+      openSessionDialog(widget.id, null, { url: parsed.url });
+      return;
+    }
+    addSession(widget, { url: parsed.url, title });
+    const added = widget.sessions[widget.sessions.length - 1];
+    commit();
+    showToast(t("link.added", { link: title, name }), {
+      label: t("link.editName"),
+      run: () => openSessionDialog(widget.id, added.id),
+    });
     return;
   }
   // 埋め込みウィジェット：表示する URL を差し替える
@@ -3175,7 +3452,7 @@ function updateWidgetFormVisibility() {
 el.widgetForm.elements.type.addEventListener("change", updateWidgetFormVisibility);
 el.widgetForm.elements.embedUrl.addEventListener("input", updateWidgetFormVisibility);
 
-function openWidgetDialog(widgetId) {
+function openWidgetDialog(widgetId, { type = "links" } = {}) {
   editingWidgetId = widgetId;
   const widget = widgets().find((w) => w.id === widgetId);
   const f = el.widgetForm.elements;
@@ -3185,7 +3462,7 @@ function openWidgetDialog(widgetId) {
   if (widget && ![...f.type.options].some((o) => o.value === widget.type)) {
     f.type.append(h("option", { value: widget.type }, t("dialog.missingAddon", { type: widget.type })));
   }
-  f.type.value = widget?.type || "links";
+  f.type.value = widget?.type || type;
   f.type.disabled = Boolean(widget); // 種類は作成時のみ選べる
   f.title.value = widget?.title ?? "";
   f.size.value = widget?.size || "m";
@@ -3302,6 +3579,7 @@ el.widgetDialog.addEventListener("close", () => {
     }
     WIDGET_FORMS[widget.type]?.init?.(widget);
     widgets().push(widget);
+    revealAfterRender = widget.id;
   }
   widget.title = f.title.value.trim();
   widget.size = clampSize(f.size.value, widget.type);
@@ -3348,13 +3626,18 @@ el.widgetDialog.addEventListener("close", () => {
 el.widgetDelete.addEventListener("click", () => {
   const widget = widgets().find((w) => w.id === editingWidgetId);
   if (!widget) return;
-  const extra = widget.type === "links" && widget.items.length ? t("dialog.widgetDeleteLinks", { n: widget.items.length })
-    : widget.type === "todo" && widget.items.length ? t("dialog.widgetDeleteTodos", { n: widget.items.length })
-    : widget.type === "photo" && widget.photos.length ? t("dialog.widgetDeletePhotos", { n: widget.photos.length }) : "";
-  if (!confirm(t("dialog.widgetDeleteConfirm", { name: widget.title || typeName(widget.type) }) + extra)) return;
-  page().widgets = widgets().filter((w) => w.id !== editingWidgetId);
+  const from = page();
+  const index = from.widgets.indexOf(widget);
+  from.widgets = from.widgets.filter((w) => w.id !== widget.id);
   el.widgetDialog.close("deleted");
   commit();
+  showUndo(t("dialog.widgetDeleted", { name: widget.title || typeName(widget.type) }), () => {
+    if (state.pages.some((p) => p.widgets.some((w) => w.id === widget.id))) return;
+    const target = state.pages.includes(from) ? from : page();
+    target.widgets.splice(Math.min(index, target.widgets.length), 0, widget);
+    if (target === page()) revealAfterRender = widget.id;
+    commit();
+  });
 });
 
 /* ================================================================== */
@@ -3552,6 +3835,7 @@ el.resetButton.addEventListener("click", async () => {
 /* ================================================================== */
 
 el.editToggle.addEventListener("click", () => setEditing(!editing));
+el.addWidgetOpen.addEventListener("click", openWidgetPicker);
 
 /*
  * 編集用のダイアログでは、入力欄で Enter を押したら「保存」にする。
@@ -3707,7 +3991,6 @@ init();
 let addonLoadError = "";
 
 /** 種類の表示名（知らない種類なら type をそのまま） */
-const ADDON_TYPE = "addon"; // WIDGET_TYPES での、アドオンの種類の印
 
 function typeName(type) {
   if (WIDGET_TYPES[type] === ADDON_TYPE) return localized(addons.get(type)?.name) || type;
@@ -3733,12 +4016,95 @@ async function loadAddons() {
   renderAddonForm();
 }
 
-/** 編集画面に、アドオンの「種類」の選択肢と設定欄を（今の言語で）入れる */
-function renderAddonForm() {
+/* ------------------------------------------------------------------ */
+/* ウィジェットを追加：種類を分類ごとに並べて選ぶ（js/widget-catalog.js）     */
+/* ------------------------------------------------------------------ */
+
+/** 登録済みのアドオン（組み込みと同じ名前で断られたものは除く） */
+function installedAddons() {
+  return [...addons.values()].filter((def) => WIDGET_TYPES[def.type] === ADDON_TYPE);
+}
+
+function widgetCatalog() {
+  return catalogWithAddons(installedAddons());
+}
+
+function typeIcon(type) {
+  return WIDGET_ICONS[type] || (typeof addons.get(type)?.icon === "string" ? addons.get(type).icon : "🧩");
+}
+
+function typeDescription(type) {
+  if (WIDGET_TYPES[type] === ADDON_TYPE) return localized(addons.get(type)?.description) || "";
+  return t(`picker.desc.${type}`);
+}
+
+/** 編集画面の「種類」の選択肢を、分類ごと（optgroup）に作る */
+function renderTypeOptions() {
   const select = el.widgetForm.elements.type;
-  for (const option of [...select.options]) if (option.dataset.addon) option.remove();
-  const installed = [...addons.values()].filter((def) => WIDGET_TYPES[def.type] === ADDON_TYPE);
-  select.append(...installed.map((def) => h("option", { value: def.type, dataset: { addon: "1" } }, localized(def.name))));
+  const current = select.value;
+  select.replaceChildren(...widgetCatalog().map((category) =>
+    h("optgroup", { label: t(`category.${category.id}`) },
+      ...category.types.map((type) => h("option", { value: type }, typeName(type))))));
+  if (current && [...select.options].some((o) => o.value === current)) select.value = current;
+}
+
+function openWidgetPicker() {
+  el.pickerSearch.value = "";
+  renderWidgetPicker();
+  el.widgetPicker.showModal();
+  el.pickerSearch.focus();
+}
+
+function pickWidgetType(type) {
+  el.widgetPicker.close();
+  openWidgetDialog(null, { type });
+}
+
+function renderWidgetPicker() {
+  const query = el.pickerSearch.value;
+  const sections = [];
+  for (const category of widgetCatalog()) {
+    const types = filterTypes(category.types, query, (type) => `${typeName(type)} ${typeDescription(type)}`);
+    if (!types.length) continue;
+    sections.push(h("section", { class: "picker__category" },
+      h("h3", { class: "picker__category-title" }, t(`category.${category.id}`)),
+      h("div", { class: "picker__grid" }, ...types.map((type) => {
+        const needs = WIDGET_NEEDS[type];
+        return h("button", {
+          type: "button",
+          class: "picker__item",
+          dataset: { type },
+          onclick: () => pickWidgetType(type),
+        },
+        h("span", { class: "picker__icon", "aria-hidden": "true" }, typeIcon(type)),
+        h("span", { class: "picker__text" },
+          h("span", { class: "picker__name" }, typeName(type)),
+          h("span", { class: "picker__desc" }, typeDescription(type)),
+          needs ? h("span", { class: "picker__needs" }, t(`picker.needs.${needs}`)) : null));
+      }))));
+  }
+  el.pickerList.replaceChildren(...(sections.length ? sections : [h("p", { class: "picker__empty" }, t("picker.noMatch"))]));
+}
+
+el.pickerSearch.addEventListener("input", renderWidgetPicker);
+el.pickerSearch.addEventListener("keydown", (event) => {
+  // Enter：絞り込んだ先頭の種類を選ぶ
+  if (event.key === "Enter" && !event.isComposing && event.keyCode !== 229) {
+    event.preventDefault();
+    const first = $(".picker__item", el.pickerList);
+    if (first) pickWidgetType(first.dataset.type);
+  }
+});
+$("#widget-picker-close").addEventListener("click", () => el.widgetPicker.close());
+// 外側（背景）を押したら閉じる
+el.widgetPicker.addEventListener("click", (event) => {
+  if (event.target === el.widgetPicker) el.widgetPicker.close();
+});
+
+/** 編集画面に、「種類」の選択肢とアドオンの設定欄を（今の言語で）入れる */
+function renderAddonForm() {
+  renderTypeOptions();
+  const installed = installedAddons();
   $("#addon-fields").replaceChildren(...installed.flatMap((def) => def.fields.map((field) => renderAddonField(def.type, field))));
   updateWidgetFormVisibility();
 }
