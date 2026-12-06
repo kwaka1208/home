@@ -143,6 +143,7 @@ const el = {
   tabs: $("#tabs"),
   filter: $("#filter"),
   editToggle: $("#edit-toggle"),
+  addWidgetOpen: $("#add-widget-open"),
   settingsOpen: $("#settings-open"),
   modeToggle: $("#mode-toggle"),
   sharedBadge: $("#shared-badge"),
@@ -516,15 +517,20 @@ async function renamePage(p) {
 
 function deletePage(p) {
   if (state.pages.length <= 1) return;
-  const count = p.widgets.length;
-  const extra = count ? t("tab.deleteConfirmWidgets", { n: count }) : "";
-  if (!confirm(t("tab.deleteConfirm", { name: p.name }) + extra)) return;
+  const index = state.pages.indexOf(p);
+  const wasActive = activePageId === p.id;
   state.pages = state.pages.filter((x) => x.id !== p.id);
-  if (activePageId === p.id) {
-    activePageId = state.pages[0].id;
+  if (wasActive) {
+    activePageId = state.pages[Math.max(0, index - 1)].id;
     updatePageHash();
   }
   commit();
+  showUndo(t("tab.deleted", { name: p.name, n: p.widgets.length }), () => {
+    if (state.pages.some((x) => x.id === p.id)) return;
+    state.pages.splice(Math.min(index, state.pages.length), 0, p);
+    commit();
+    if (wasActive) switchPage(p.id);
+  });
 }
 
 // Alt（Mac は option）＋数字キーでタブを切り替え
@@ -702,11 +708,29 @@ window.addEventListener("beforeunload", (event) => {
 /* 描画                                                                 */
 /* ================================================================== */
 
+/*
+ * スマートフォンの幅（1 列）では、タイル表示の段の高さを使うと、中身が少ないウィジェットに大きな空白ができる。
+ * そのため狭い画面では、設定に関係なく「中身に合わせる」で表示する（保存する設定は変えない）。
+ * 幅の値は css/layout.css の「スマートフォン：1 列」と合わせる。
+ */
+const narrowQuery = matchMedia("(max-width: 640px)");
+let layoutSetting = "tile";
+
+function isFlowLayout() {
+  return layoutSetting === "flow" || narrowQuery.matches;
+}
+
+function applyLayout() {
+  if (isFlowLayout()) el.root.dataset.layout = "flow";
+  else delete el.root.dataset.layout;
+}
+narrowQuery.addEventListener?.("change", applyLayout);
+
 function applySettings(settings = state.settings) {
   const { mode, preset, density, layout } = settings;
   if (setLanguage(settings.language)) onLanguageChanged();
-  if (layout === "flow") el.root.dataset.layout = "flow";
-  else delete el.root.dataset.layout;
+  layoutSetting = layout === "flow" ? "flow" : "tile";
+  applyLayout();
   if (mode === "light" || mode === "dark") el.root.dataset.mode = mode;
   else delete el.root.dataset.mode;
   if (preset) el.root.dataset.preset = preset;
@@ -802,6 +826,25 @@ function render() {
     $(focusAfterRender)?.focus();
     focusAfterRender = null;
   }
+  if (revealAfterRender) {
+    revealWidget(revealAfterRender);
+    revealAfterRender = null;
+  }
+}
+
+/** 描き直したあとに見せるウィジェット（追加した・元に戻したとき） */
+let revealAfterRender = null;
+
+/** ウィジェットが見える位置までスクロールし、少しのあいだ目立たせる */
+function revealWidget(id) {
+  const node = el.dashboard.querySelector(`.widget[data-id="${CSS.escape(id)}"]`);
+  if (!node) return;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  node.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest" });
+  node.classList.remove("is-new");
+  void node.offsetWidth; // アニメーションをやり直す
+  node.classList.add("is-new");
+  node.addEventListener("animationend", () => node.classList.remove("is-new"), { once: true });
 }
 
 function renderWidget(widget) {
@@ -925,7 +968,7 @@ function sizeForColumns(n, current, type, spans) {
 }
 
 function startResize(event, widget, section) {
-  if (!editing || state.settings.layout === "flow" || event.button > 0) return;
+  if (!editing || isFlowLayout() || event.button > 0) return;
   event.preventDefault();
   const handle = event.currentTarget;
   handle.setPointerCapture(event.pointerId);
@@ -2518,10 +2561,17 @@ function renderHabit(widget) {
           h("button", {
             type: "button", class: "button button--small button--ghost button--danger", "aria-label": t("habit.deleteAria", { name: habit.name }), title: t("common.delete"),
             onclick: () => {
-              if (!confirm(t("habit.deleteConfirm", { name: habit.name }))) return;
+              const index = widget.habits.indexOf(habit);
+              const log = widget.log[habit.id];
               widget.habits = widget.habits.filter((x) => x.id !== habit.id);
               delete widget.log[habit.id];
               commit();
+              showUndo(t("habit.deleted", { name: habit.name }), () => {
+                if (widget.habits.some((x) => x.id === habit.id)) return;
+                widget.habits.splice(Math.min(index, widget.habits.length), 0, habit);
+                if (log) widget.log[habit.id] = log;
+                commit();
+              });
             },
           }, "×"),
         ),
@@ -2976,12 +3026,18 @@ async function renameTodoCategory(widget, cat) {
 }
 
 function deleteTodoCategory(widget, cat) {
-  const count = widget.items.filter((i) => i.categoryId === cat.id).length;
-  const extra = count ? t("todo.deleteCategoryTodos", { n: count }) : "";
-  if (!confirm(t("todo.deleteCategoryConfirm", { name: cat.name }) + extra)) return;
+  const index = widget.categories.indexOf(cat);
+  // 消す ToDo は、元の位置ごと覚えておく（元に戻すとき同じ並びにする）
+  const removed = widget.items.map((item, i) => [i, item]).filter(([, item]) => item.categoryId === cat.id);
   widget.categories = widget.categories.filter((c) => c.id !== cat.id);
   widget.items = widget.items.filter((i) => i.categoryId !== cat.id);
   commit();
+  showUndo(t("todo.categoryDeleted", { name: cat.name, n: removed.length }), () => {
+    if (widget.categories.some((c) => c.id === cat.id)) return;
+    widget.categories.splice(Math.min(index, widget.categories.length), 0, cat);
+    for (const [i, item] of removed) widget.items.splice(Math.min(i, widget.items.length), 0, item);
+    commit();
+  });
 }
 
 /* ================================================================== */
@@ -3017,7 +3073,12 @@ function askText({ title, label, value, allowEmpty = false }) {
 let internalDrag = false; // このページの中で始まったドラッグは対象外
 let toastTimer = null;
 
-function showToast(message, action) {
+/** 消したことを知らせ、「元に戻す」を出す（確認の小窓の代わり。少し長めに表示する） */
+function showUndo(message, undo) {
+  showToast(message, { label: t("common.undo"), run: undo }, 8000);
+}
+
+function showToast(message, action, duration = 4000) {
   clearTimeout(toastTimer);
   el.toast.replaceChildren(h("span", {}, message));
   if (action) {
@@ -3028,7 +3089,7 @@ function showToast(message, action) {
     }, action.label));
   }
   el.toast.hidden = false;
-  toastTimer = setTimeout(() => { el.toast.hidden = true; }, 4000);
+  toastTimer = setTimeout(() => { el.toast.hidden = true; }, duration);
 }
 
 function hasLinkData(dataTransfer) {
@@ -3518,6 +3579,7 @@ el.widgetDialog.addEventListener("close", () => {
     }
     WIDGET_FORMS[widget.type]?.init?.(widget);
     widgets().push(widget);
+    revealAfterRender = widget.id;
   }
   widget.title = f.title.value.trim();
   widget.size = clampSize(f.size.value, widget.type);
@@ -3564,13 +3626,18 @@ el.widgetDialog.addEventListener("close", () => {
 el.widgetDelete.addEventListener("click", () => {
   const widget = widgets().find((w) => w.id === editingWidgetId);
   if (!widget) return;
-  const extra = widget.type === "links" && widget.items.length ? t("dialog.widgetDeleteLinks", { n: widget.items.length })
-    : widget.type === "todo" && widget.items.length ? t("dialog.widgetDeleteTodos", { n: widget.items.length })
-    : widget.type === "photo" && widget.photos.length ? t("dialog.widgetDeletePhotos", { n: widget.photos.length }) : "";
-  if (!confirm(t("dialog.widgetDeleteConfirm", { name: widget.title || typeName(widget.type) }) + extra)) return;
-  page().widgets = widgets().filter((w) => w.id !== editingWidgetId);
+  const from = page();
+  const index = from.widgets.indexOf(widget);
+  from.widgets = from.widgets.filter((w) => w.id !== widget.id);
   el.widgetDialog.close("deleted");
   commit();
+  showUndo(t("dialog.widgetDeleted", { name: widget.title || typeName(widget.type) }), () => {
+    if (state.pages.some((p) => p.widgets.some((w) => w.id === widget.id))) return;
+    const target = state.pages.includes(from) ? from : page();
+    target.widgets.splice(Math.min(index, target.widgets.length), 0, widget);
+    if (target === page()) revealAfterRender = widget.id;
+    commit();
+  });
 });
 
 /* ================================================================== */
@@ -3768,6 +3835,7 @@ el.resetButton.addEventListener("click", async () => {
 /* ================================================================== */
 
 el.editToggle.addEventListener("click", () => setEditing(!editing));
+el.addWidgetOpen.addEventListener("click", openWidgetPicker);
 
 /*
  * 編集用のダイアログでは、入力欄で Enter を押したら「保存」にする。

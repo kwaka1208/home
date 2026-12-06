@@ -34,6 +34,7 @@ export default {
   "header.toggleMode": "ライト / ダークを切り替え（D キー）",
   "header.toLight": "ライト表示に切り替え（D キー）",
   "header.toDark": "ダーク表示に切り替え（D キー）",
+  "header.add": "追加",
   "footer.repo": "personal-dashboard（GitHub）",
   "footer.repoLabel": "personal-dashboard のリポジトリ（GitHub）",
   "footer.beta": "ベータ版：機能やデータの形式が変わることがあります",
@@ -77,6 +78,7 @@ export default {
   /* ---------- ダッシュボード・ウィジェットの枠 ---------- */
   "dashboard.addWidget": "＋ ウィジェットを追加",
   "dashboard.empty": "ウィジェットがありません。右上の「編集」から追加できます。",
+  "dashboard.addWidgetTitle": "ウィジェットを追加",
   "common.close": "閉じる",
   "picker.title": "ウィジェットを追加",
   "picker.search": "種類を探す（例：予定、GitHub、写真）",
@@ -129,8 +131,7 @@ export default {
   "tab.addTitle": "タブを追加",
   "tab.nameLabel": "タブの名前",
   "tab.renameTitle": "タブの名前を変える",
-  "tab.deleteConfirm": "タブ「{name}」を削除しますか？",
-  "tab.deleteConfirmWidgets": "\n（このタブのウィジェット {n} 個も消えます）",
+  "tab.deleted": "タブ「{name}」を削除しました（ウィジェット {n} 個）",
 
   /* ---------- 編集画面（ウィジェット） ---------- */
   "dialog.widgetAdd": "ウィジェットを追加",
@@ -218,12 +219,9 @@ export default {
   "dialog.timeZoneBrowser": "ブラウザの設定に合わせる",
   "dialog.widgetMoved": "「{name}」をタブ「{tab}」に移しました",
   "dialog.openThatTab": "そのタブを開く",
-  "dialog.widgetDeleteConfirm": "「{name}」を削除しますか？",
-  "dialog.widgetDeleteLinks": "（リンク {n} 件も消えます）",
-  "dialog.widgetDeleteTodos": "（ToDo {n} 件も消えます）",
-  "dialog.widgetDeletePhotos": "（登録した写真 {n} 枚の URL も消えます）",
   "dialog.geoUnsupported": "このブラウザでは現在地を使えません",
   "dialog.geoFailed": "現在地を取得できませんでした。ブラウザで位置情報の利用を許可してください",
+  "dialog.widgetDeleted": "「{name}」を削除しました",
 
   /* ---------- リンク ---------- */
   "link.dialog": "リンク",
@@ -361,7 +359,7 @@ export default {
   "habit.renameTitle": "習慣の名前を変える",
   "habit.label": "習慣",
   "habit.deleteAria": "「{name}」を削除",
-  "habit.deleteConfirm": "習慣「{name}」と、その記録を削除しますか？",
+  "habit.deleted": "習慣「{name}」とその記録を削除しました",
 
   /* ---------- GitHub ---------- */
   "github.tokenTitle": "GitHub のトークンを設定",
@@ -399,8 +397,7 @@ export default {
   "todo.deleteAria": "{name} を削除",
   "todo.categoryName": "カテゴリー名",
   "todo.renameCategoryTitle": "カテゴリーの名前を変える",
-  "todo.deleteCategoryConfirm": "カテゴリー「{name}」を削除しますか？",
-  "todo.deleteCategoryTodos": "\n（このカテゴリーの ToDo {n} 件も消えます）",
+  "todo.categoryDeleted": "カテゴリー「{name}」を削除しました（ToDo {n} 件）",
 
   /* ---------- 設定 ---------- */
   "settings.title": "設定",
@@ -430,6 +427,7 @@ export default {
   "settings.importConfirm": "今のダッシュボードを、読み込んだ内容で置き換えますか？",
   "settings.importFailed": "読み込めませんでした: {message}",
   "settings.resetConfirm": "すべてのウィジェットとリンクを消して、初期状態に戻しますか？\n（先に「書き出す」でバックアップを取ることをおすすめします）",
+  "settings.layoutNarrow": "スマートフォンなど幅の狭い画面では、空白ができないよう、いつも中身に合わせて表示します。",
 
   /* ---------- テーマ ---------- */
   "theme.default": "標準",
