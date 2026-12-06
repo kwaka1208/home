@@ -31,6 +31,10 @@ import { THEME_PRESETS, FAVICON_URL, SAVE_DELAY_MS } from "./config.js";
 import * as storage from "./storage.js";
 import { toYouTubeEmbed, toImageUrl, embedSandbox } from "./embed.js";
 import { mergeDashboards } from "./merge.js";
+import {
+  CLAUDE_NEW_CHAT_URL, CLAUDE_NEW_CODE_URL, cleanSessionTitle, nextStatus, normalizeSessions, parseClaudeUrl,
+  sameSession, sortSessions,
+} from "./claude.js";
 import { CALENDAR_SCOPE, GMAIL_SCOPE, fetchCalendarEvents, fetchGmailUnread } from "./google.js";
 import { GITHUB_LISTS, describeWeather, fetchGitHub, fetchWeather, geocode } from "./services.js";
 import { addons } from "./addon-api.js";
@@ -53,13 +57,14 @@ const WIDGET_TYPES = {
   habit: "widget.habit",
   github: "widget.github",
   yamato: "widget.yamato",
+  claude: "widget.claude",
 };
 const DEFAULT_TODO_CATEGORIES = ["todo.category.work", "todo.category.private"]; // 文言のキー
 /** ウィジェットの高さ（段数）の選択肢と、種類ごとの初期値 */
 const ROW_OPTIONS = [1, 2, 3, 4];
 const DEFAULT_ROWS = {
   links: 2, note: 2, clock: 1, search: 1, embed: 2, todo: 3, photo: 2, calendar: 3, mail: 1,
-  weather: 2, timer: 2, worldclock: 2, habit: 2, github: 3, yamato: 2,
+  weather: 2, timer: 2, worldclock: 2, habit: 2, github: 3, yamato: 2, claude: 3,
 };
 /** Google の API を使うウィジェット */
 const GOOGLE_WIDGETS = ["calendar", "mail"];
@@ -90,6 +95,7 @@ const MIN_SIZE = {
   timer: { rows: 2 },                // 1 段だと開始ボタンが隠れる
   habit: { size: "m", rows: 2 },     // 習慣 × 日付の表
   github: { rows: 2 },
+  claude: { rows: 2 },
 };
 
 /** 高さ（段数）を固定する種類。1 行で使うものは、段を増やしても空白が増えるだけなので選べなくする */
@@ -152,6 +158,9 @@ const el = {
   linkDialog: $("#link-dialog"),
   linkForm: $("#link-form"),
   linkDelete: $("#link-delete"),
+  sessionDialog: $("#session-dialog"),
+  sessionForm: $("#session-form"),
+  sessionDelete: $("#session-delete"),
   settingsDialog: $("#settings-dialog"),
   settingsForm: $("#settings-form"),
   themePicker: $("#theme-picker"),
@@ -803,14 +812,19 @@ function renderWidget(widget) {
 
   const tools = h("div", { class: "widget__tools" });
   // 編集モードでなくても出しておくボタン（リンク集の「＋」）
-  const quickTools = widget.type === "links"
+  // 編集モードでなくても出す「＋」（リンク集・Claude のセッション）
+  const quickAdd = {
+    links: { label: t("link.add"), run: () => openLinkDialog(widget.id, null) },
+    claude: { label: t("claude.add"), run: () => openSessionDialog(widget.id, null) },
+  }[widget.type];
+  const quickTools = quickAdd
     ? h("div", { class: "widget__tools widget__tools--always" },
       h("button", {
         type: "button",
         class: "button button--small button--ghost",
-        title: t("link.add"),
-        "aria-label": t("link.add"),
-        onclick: () => openLinkDialog(widget.id, null),
+        title: quickAdd.label,
+        "aria-label": quickAdd.label,
+        onclick: quickAdd.run,
       }, "＋"))
     : null;
   if (widget.type === "todo") {
@@ -975,6 +989,7 @@ function renderWidgetBody(widget) {
     case "habit": return renderHabit(widget);
     case "github": return renderGitHub(widget);
     case "yamato": return renderYamato(widget);
+    case "claude": return renderClaude(widget);
     default: return renderAddonWidget(widget);
   }
 }
@@ -1371,6 +1386,172 @@ function renderYamato(widget) {
 
   return h("div", { class: "yamato" }, form, note, urls, recentList);
 }
+
+/* ================================================================== */
+/* Claude のセッション                                                   */
+/* ================================================================== */
+/*
+ * claude.ai のチャットや Claude Code のセッションの URL を登録して、状態（進行中・確認待ち・完了）と
+ * メモで整理する。一覧を読める公開の API がないので、登録は手動（＋・URL のドラッグ＆ドロップ）。
+ * 状態の札を押すと、進行中 → 確認待ち → 完了 の順に切り替わる。
+ */
+
+/** 完了したものを表示しているウィジェット（保存しない表示状態） */
+const claudeShowDone = new Set();
+
+const CLAUDE_KIND_LABELS = {
+  code: "claude.kind.code", chat: "claude.kind.chat", project: "claude.kind.project",
+  artifact: "claude.kind.artifact", claude: "claude.kind.claude", other: "claude.kind.other",
+};
+
+/** 名前がないときの表示名（例：Code session_01Ha…） */
+function sessionLabel(session) {
+  if (session.title) return session.title;
+  const parsed = parseClaudeUrl(session.url);
+  if (!parsed) return session.url;
+  if (parsed.kind === "other") return hostname(parsed.url);
+  const kind = t(CLAUDE_KIND_LABELS[parsed.kind]);
+  return parsed.id ? `${kind} ${parsed.id.length > 14 ? `${parsed.id.slice(0, 14)}…` : parsed.id}` : kind;
+}
+
+function renderClaude(widget) {
+  const newTab = state.settings.openInNewTab;
+  const target = newTab ? "_blank" : null;
+  const starters = h("div", { class: "claude__start" },
+    h("a", { class: "button button--small", href: CLAUDE_NEW_CHAT_URL, target, rel: "noopener noreferrer" }, t("claude.newChat")),
+    h("a", { class: "button button--small", href: CLAUDE_NEW_CODE_URL, target, rel: "noopener noreferrer" }, t("claude.newCode")),
+  );
+
+  const sessions = sortSessions(widget.sessions);
+  const open = sessions.filter((s) => s.status !== "done");
+  const done = sessions.filter((s) => s.status === "done");
+  const showDone = claudeShowDone.has(widget.id);
+
+  const item = (session) => {
+    const parsed = parseClaudeUrl(session.url);
+    const meta = [
+      parsed ? t(CLAUDE_KIND_LABELS[parsed.kind]) : "",
+      session.updated ? relativeTime(new Date(session.updated)) : "",
+    ].filter(Boolean).join(" · ");
+    return h("li", { class: "claude-session", dataset: { status: session.status } },
+      h("button", {
+        type: "button",
+        class: "claude-session__status",
+        title: t("claude.changeStatus"),
+        "aria-label": t("claude.statusAria", { status: t(`claude.status.${session.status}`), next: t(`claude.status.${nextStatus(session.status)}`) }),
+        onclick: () => {
+          session.status = nextStatus(session.status);
+          session.updated = Date.now();
+          commit();
+        },
+      }, t(`claude.status.${session.status}`)),
+      h("div", { class: "claude-session__main" },
+        h("a", { class: "claude-session__title", href: session.url, target, rel: "noopener noreferrer", title: session.url },
+          sessionLabel(session)),
+        h("span", { class: "claude-session__meta" }, meta),
+        session.note ? h("p", { class: "claude-session__note" }, session.note) : null,
+      ),
+      h("button", {
+        type: "button",
+        class: "button button--small button--ghost claude-session__edit",
+        title: t("claude.edit"),
+        "aria-label": t("claude.edit"),
+        onclick: () => openSessionDialog(widget.id, session.id),
+      }, "✎"),
+    );
+  };
+
+  const body = [starters];
+  if (!widget.sessions.length) {
+    body.push(h("p", { class: "widget__empty claude__empty" }, t("claude.empty")));
+  } else {
+    body.push(open.length
+      ? h("ul", { class: "claude__list" }, ...open.map(item))
+      : h("p", { class: "claude__empty" }, t("claude.allDone")));
+    if (done.length) {
+      body.push(h("button", {
+        type: "button",
+        class: "claude__done-toggle",
+        "aria-expanded": String(showDone),
+        onclick: () => {
+          if (showDone) claudeShowDone.delete(widget.id);
+          else claudeShowDone.add(widget.id);
+          render();
+        },
+      }, t(showDone ? "claude.hideDone" : "claude.showDone", { n: done.length })));
+      if (showDone) body.push(h("ul", { class: "claude__list claude__list--done" }, ...done.map(item)));
+    }
+  }
+  return h("div", { class: "claude" }, ...body);
+}
+
+/** セッションを足す（同じ URL がすでにあれば足さずに false） */
+function addSession(widget, { url, title = "", status = "active", note = "" }) {
+  if (widget.sessions.some((s) => sameSession(s.url, url))) return false;
+  widget.sessions.push({ id: uid(), url, title, status, note, updated: Date.now() });
+  return true;
+}
+
+let sessionTarget = { widgetId: null, sessionId: null };
+
+function openSessionDialog(widgetId, sessionId, { url = "", title = "" } = {}) {
+  sessionTarget = { widgetId, sessionId };
+  const widget = widgets().find((w) => w.id === widgetId);
+  const session = widget?.sessions.find((s) => s.id === sessionId);
+  const f = el.sessionForm.elements;
+  $("#session-dialog-title").textContent = session ? t("claude.editTitle") : t("claude.add");
+  f.url.value = session?.url || url;
+  f.title.value = session?.title || title;
+  f.status.value = session?.status || "active";
+  f.note.value = session?.note || "";
+  f.url.setCustomValidity("");
+  el.sessionDelete.hidden = !session;
+  el.sessionDialog.returnValue = "";
+  el.sessionDialog.showModal();
+  if (!session && url) f.title.focus();
+}
+
+el.sessionForm.addEventListener("submit", (event) => {
+  if (event.submitter?.value !== "ok") return;
+  const f = el.sessionForm.elements;
+  const parsed = parseClaudeUrl(f.url.value);
+  const widget = widgets().find((w) => w.id === sessionTarget.widgetId);
+  let message = "";
+  if (!parsed) message = t("link.invalidUrl");
+  else if (widget?.sessions.some((s) => s.id !== sessionTarget.sessionId && sameSession(s.url, parsed.url))) message = t("claude.duplicate");
+  if (message) {
+    event.preventDefault();
+    f.url.setCustomValidity(message);
+    f.url.reportValidity();
+  }
+});
+el.sessionForm.elements.url.addEventListener("input", () => el.sessionForm.elements.url.setCustomValidity(""));
+
+el.sessionDialog.addEventListener("close", () => {
+  if (el.sessionDialog.returnValue !== "ok") return;
+  const widget = widgets().find((w) => w.id === sessionTarget.widgetId);
+  const f = el.sessionForm.elements;
+  const parsed = parseClaudeUrl(f.url.value);
+  if (!widget || !parsed) return;
+  const values = {
+    url: parsed.url,
+    title: f.title.value.trim().slice(0, 120),
+    status: f.status.value,
+    note: f.note.value.trim().slice(0, 500),
+  };
+  const session = widget.sessions.find((s) => s.id === sessionTarget.sessionId);
+  if (session) Object.assign(session, values, { updated: Date.now() });
+  else addSession(widget, values);
+  commit();
+});
+
+el.sessionDelete.addEventListener("click", () => {
+  const widget = widgets().find((w) => w.id === sessionTarget.widgetId);
+  if (!widget) return;
+  widget.sessions = widget.sessions.filter((s) => s.id !== sessionTarget.sessionId);
+  el.sessionDialog.close("deleted");
+  commit();
+});
 
 function renderEmbed(widget) {
   // YouTube の URL は、そのまま貼れば埋め込み用のプレーヤーに変換する
@@ -2483,6 +2664,14 @@ function renderGitHubLists({ lists }) {
  * fill：編集ダイアログに今の値を入れる（widget が null なら初期値）/ save：ダイアログの値を保存
  */
 const WIDGET_FORMS = {
+  claude: {
+    init: (w) => { w.sessions = []; },
+    normalize: (w) => {
+      w.sessions = normalizeSessions(w.sessions).map((s) => ({ ...s, id: s.id || uid() }));
+    },
+    fill: () => {},
+    save: () => {},
+  },
   yamato: {
     init: (w) => { w.recent = []; },
     normalize: (w) => {
@@ -2889,7 +3078,7 @@ document.addEventListener("dragover", (event) => {
   if (event.target.closest?.("input, textarea, dialog")) return; // 入力欄への文字のドロップはそのまま
   // ページ外へ移動してしまわないよう、どこでも既定の動作は止める
   event.preventDefault();
-  const target = event.target.closest?.(".widget--links, .widget--embed, .widget--photo") || null;
+  const target = event.target.closest?.(".widget--links, .widget--embed, .widget--photo, .widget--claude") || null;
   event.dataTransfer.dropEffect = target ? "copy" : "none";
   setDropTarget(target);
 });
@@ -2903,7 +3092,7 @@ document.addEventListener("drop", (event) => {
   if (event.target.closest?.("input, textarea, dialog")) return;
   event.preventDefault();
   setDropTarget(null);
-  const target = event.target.closest?.(".widget--links, .widget--embed, .widget--photo");
+  const target = event.target.closest?.(".widget--links, .widget--embed, .widget--photo, .widget--claude");
   const widget = target && widgets().find((w) => w.id === target.dataset.id);
   if (!widget) return;
 
@@ -2921,6 +3110,28 @@ document.addEventListener("drop", (event) => {
   const link = readDroppedLink(event.dataTransfer);
   if (!link) {
     showToast(t("link.unreadable"));
+    return;
+  }
+  // Claude のセッション：ページ名がわかればそのまま、わからなければ名前を入力できる画面を開く
+  if (widget.type === "claude") {
+    const parsed = parseClaudeUrl(link.url);
+    const name = widget.title || t("widget.claude");
+    if (widget.sessions.some((s) => sameSession(s.url, link.url))) {
+      showToast(t("link.duplicate", { name }));
+      return;
+    }
+    const title = cleanSessionTitle(link.title);
+    if (!title) {
+      openSessionDialog(widget.id, null, { url: parsed.url });
+      return;
+    }
+    addSession(widget, { url: parsed.url, title });
+    const added = widget.sessions[widget.sessions.length - 1];
+    commit();
+    showToast(t("link.added", { link: title, name }), {
+      label: t("link.editName"),
+      run: () => openSessionDialog(widget.id, added.id),
+    });
     return;
   }
   // 埋め込みウィジェット：表示する URL を差し替える

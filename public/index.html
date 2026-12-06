@@ -103,6 +103,7 @@
           <option value="habit" data-i18n="widget.habit"></option>
           <option value="github" data-i18n="typeOption.github"></option>
           <option value="yamato" data-i18n="typeOption.yamato"></option>
+          <option value="claude" data-i18n="typeOption.claude"></option>
         </select>
       </label>
 
@@ -332,6 +333,41 @@
 
       <div class="dialog__actions">
         <button type="button" class="button button--danger" id="link-delete" data-i18n="common.delete"></button>
+        <span class="dialog__spacer"></span>
+        <button value="cancel" class="button" formnovalidate data-i18n="common.cancel"></button>
+        <button value="ok" class="button button--primary" data-i18n="common.save"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Claude のセッションの追加・編集 -->
+  <dialog class="dialog" id="session-dialog">
+    <form method="dialog" class="dialog__body" id="session-form">
+      <h2 class="dialog__title" id="session-dialog-title"></h2>
+
+      <label class="field">
+        <span class="field__label" data-i18n="claude.url"></span>
+        <input class="input" name="url" type="url" required placeholder="https://claude.ai/code/session_…">
+      </label>
+      <label class="field">
+        <span class="field__label" data-i18n="claude.title"></span>
+        <input class="input" name="title" maxlength="120" data-i18n-placeholder="claude.titlePlaceholder">
+      </label>
+      <label class="field">
+        <span class="field__label" data-i18n="claude.status"></span>
+        <select class="input" name="status">
+          <option value="active" data-i18n="claude.status.active"></option>
+          <option value="review" data-i18n="claude.status.review"></option>
+          <option value="done" data-i18n="claude.status.done"></option>
+        </select>
+      </label>
+      <label class="field">
+        <span class="field__label" data-i18n="claude.note"></span>
+        <textarea class="input" name="note" rows="3" maxlength="500" data-i18n-placeholder="claude.notePlaceholder"></textarea>
+      </label>
+
+      <div class="dialog__actions">
+        <button type="button" class="button button--danger" id="session-delete" data-i18n="common.delete"></button>
         <span class="dialog__spacer"></span>
         <button value="cancel" class="button" formnovalidate data-i18n="common.cancel"></button>
         <button value="ok" class="button button--primary" data-i18n="common.save"></button>
