@@ -36,6 +36,9 @@
       <div class="app-header__actions">
         <div class="app-header__actions" id="header-actions" hidden>
           <span class="save-status" id="save-status" role="status" aria-live="polite"></span>
+          <button type="button" class="button" id="add-widget-open" data-i18n-title="dashboard.addWidgetTitle">
+            <span class="button__icon" aria-hidden="true">＋</span><span class="button__label" data-i18n="header.add"></span>
+          </button>
           <button type="button" class="button" id="edit-toggle" aria-pressed="false">
             <span class="button__icon" aria-hidden="true">✎</span><span class="button__label" data-i18n="common.edit"></span>
           </button>
@@ -434,6 +437,7 @@
           <option value="tile" data-i18n="settings.layoutTile"></option>
           <option value="flow" data-i18n="settings.layoutFlow"></option>
         </select>
+        <span class="field__hint" data-i18n="settings.layoutNarrow"></span>
       </label>
       <label class="checkbox">
         <input type="checkbox" name="openInNewTab"> <span data-i18n="settings.openInNewTab"></span>

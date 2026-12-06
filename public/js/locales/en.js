@@ -34,6 +34,7 @@ export default {
   "header.toggleMode": "Switch light / dark (D key)",
   "header.toLight": "Switch to light (D key)",
   "header.toDark": "Switch to dark (D key)",
+  "header.add": "Add",
   "footer.repo": "personal-dashboard (GitHub)",
   "footer.repoLabel": "personal-dashboard repository (GitHub)",
   "footer.beta": "Beta: features and the data format may change",
@@ -77,6 +78,7 @@ export default {
   /* ---------- Dashboard / widget frame ---------- */
   "dashboard.addWidget": "+ Add widget",
   "dashboard.empty": "No widgets yet. Use \"Edit\" at the top right to add some.",
+  "dashboard.addWidgetTitle": "Add widget",
   "common.close": "Close",
   "picker.title": "Add widget",
   "picker.search": "Search widgets (e.g. calendar, GitHub, photo)",
@@ -129,8 +131,7 @@ export default {
   "tab.addTitle": "Add tab",
   "tab.nameLabel": "Tab name",
   "tab.renameTitle": "Rename tab",
-  "tab.deleteConfirm": "Delete tab \"{name}\"?",
-  "tab.deleteConfirmWidgets": "\n(Its {n} widget(s) will also be deleted.)",
+  "tab.deleted": "Deleted tab \"{name}\" ({n} widgets)",
 
   /* ---------- Widget dialog ---------- */
   "dialog.widgetAdd": "Add widget",
@@ -218,12 +219,9 @@ export default {
   "dialog.timeZoneBrowser": "Use the browser setting",
   "dialog.widgetMoved": "Moved \"{name}\" to tab \"{tab}\"",
   "dialog.openThatTab": "Open that tab",
-  "dialog.widgetDeleteConfirm": "Delete \"{name}\"?",
-  "dialog.widgetDeleteLinks": " ({n} link(s) will also be deleted.)",
-  "dialog.widgetDeleteTodos": " ({n} to-do(s) will also be deleted.)",
-  "dialog.widgetDeletePhotos": " ({n} saved photo URL(s) will also be deleted.)",
   "dialog.geoUnsupported": "This browser can't use your location",
   "dialog.geoFailed": "Couldn't get your location. Allow location access in the browser.",
+  "dialog.widgetDeleted": "Deleted \"{name}\"",
 
   /* ---------- Links ---------- */
   "link.dialog": "Link",
@@ -361,7 +359,7 @@ export default {
   "habit.renameTitle": "Rename habit",
   "habit.label": "Habit",
   "habit.deleteAria": "Delete \"{name}\"",
-  "habit.deleteConfirm": "Delete the habit \"{name}\" and its records?",
+  "habit.deleted": "Deleted habit \"{name}\" and its log",
 
   /* ---------- GitHub ---------- */
   "github.tokenTitle": "Set GitHub token",
@@ -399,8 +397,7 @@ export default {
   "todo.deleteAria": "Delete {name}",
   "todo.categoryName": "Category name",
   "todo.renameCategoryTitle": "Rename category",
-  "todo.deleteCategoryConfirm": "Delete category \"{name}\"?",
-  "todo.deleteCategoryTodos": "\n(Its {n} to-do(s) will also be deleted.)",
+  "todo.categoryDeleted": "Deleted category \"{name}\" ({n} to-dos)",
 
   /* ---------- Settings ---------- */
   "settings.title": "Settings",
@@ -430,6 +427,7 @@ export default {
   "settings.importConfirm": "Replace the current dashboard with the imported data?",
   "settings.importFailed": "Couldn't import: {message}",
   "settings.resetConfirm": "Delete all widgets and links and reset to the default?\n(We recommend making a backup with \"Export\" first.)",
+  "settings.layoutNarrow": "On narrow screens such as phones, widgets always fit their content so there is no empty space.",
 
   /* ---------- Themes ---------- */
   "theme.default": "Default",

@@ -765,6 +765,21 @@
   .widget__refresh.is-loading { animation: widget-refresh-spin 1s linear infinite; }
   @keyframes widget-refresh-spin { to { rotate: 360deg; } }
 
+  /* 追加した・元に戻したウィジェットを、少しのあいだ目立たせる */
+  .widget.is-new { animation: widget-new 1.6s ease-out; }
+  @keyframes widget-new {
+    0%, 30% { box-shadow: 0 0 0 3px var(--color-accent), var(--shadow-raised); }
+    100% { box-shadow: 0 0 0 3px transparent; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    /* 動きは付けず、枠を 1.6 秒だけ出す（animationend で印を外せるよう、アニメーションとして扱う） */
+    .widget.is-new { animation: widget-new-static 1.6s steps(1, end); }
+    @keyframes widget-new-static {
+      0% { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+      100% { outline: none; }
+    }
+  }
+
   .google-error__link {
     display: inline-block;
     margin-top: var(--space-1);
