@@ -121,6 +121,9 @@ tokens  <  base  <  layout  <  components  <  themes  <  custom
 | `.app-footer`, `.app-footer__link`, `.app-footer__version` | 画面の下に固定したフッター / このテンプレートの GitHub へのリンク（アイコン） / バージョン番号 |
 | `.dashboard` | ウィジェットを並べるグリッド |
 | `.picker`, `.picker__category`, `.picker__item`, `.picker__icon`, `.picker__name`, `.picker__desc` | 「ウィジェットを追加」の一覧 / 分類 / 種類のカード / アイコン / 名前 / 説明 |
+| `.menu`, `.menu__item`, `.menu__item--danger`, `.menu__label`, `.menu__separator` | ウィジェットの「⋯」メニュー / 項目 / 削除 / 見出し / 区切り線 |
+| `.palette`, `.palette__input`, `.palette__item`, `.palette__title`, `.palette__detail`, `.palette__kind` | すべてを探す（Ctrl / ⌘ + K）/ 入力欄 / 候補 / 名前 / 補足 / 種類 |
+| `.settings-tabs__tab`, `.settings-panel` | 設定のタブ（一般・見た目・データ）/ その中身 |
 | `.widget`, `.widget--links` / `--note` / `--clock` / `--search` / `--embed` など | ウィジェット（種類別。アドオンは `.widget--アドオンの type`） |
 | `.widget[data-size="s"]`（`m` `l` `xl`） | 幅ごと |
 | `.widget[data-rows="1"]`（`2` `3` `4`） | 高さ（段数）ごと |

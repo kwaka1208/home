@@ -375,6 +375,17 @@
     </div>
   </dialog>
 
+  <!-- すべてを探す（Ctrl / ⌘ + K）：リンク・セッション・メモ・ToDo・ウィジェット・タブ・操作 -->
+  <dialog class="dialog dialog--wide palette" id="palette" data-i18n-aria-label="palette.title">
+    <div class="palette__body">
+      <input type="text" class="input palette__input" id="palette-input" autocomplete="off" spellcheck="false"
+             role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list"
+             data-i18n-placeholder="palette.placeholder" data-i18n-aria-label="palette.title">
+      <ul class="palette__list" id="palette-list" role="listbox" data-i18n-aria-label="palette.results"></ul>
+      <p class="palette__hint" data-i18n="palette.hint"></p>
+    </div>
+  </dialog>
+
   <!-- 1 行の文字入力（ToDo やカテゴリーの名前など） -->
   <dialog class="dialog" id="text-dialog">
     <form method="dialog" class="dialog__body" id="text-form">
@@ -399,6 +410,13 @@
     <form method="dialog" class="dialog__body" id="settings-form">
       <h2 class="dialog__title" data-i18n="settings.title"></h2>
 
+      <div class="settings-tabs" role="tablist" data-i18n-aria-label="settings.title">
+        <button type="button" class="settings-tabs__tab" role="tab" id="settings-tab-general" aria-controls="settings-panel-general" data-panel="general" data-i18n="settings.tabGeneral"></button>
+        <button type="button" class="settings-tabs__tab" role="tab" id="settings-tab-appearance" aria-controls="settings-panel-appearance" data-panel="appearance" data-i18n="settings.tabAppearance"></button>
+        <button type="button" class="settings-tabs__tab" role="tab" id="settings-tab-data" aria-controls="settings-panel-data" data-panel="data" data-i18n="settings.tabData"></button>
+      </div>
+
+      <div class="settings-panel" role="tabpanel" id="settings-panel-general" aria-labelledby="settings-tab-general" data-panel="general">
       <label class="field">
         <span class="field__label" data-i18n="settings.name"></span>
         <input class="input" name="title" maxlength="80">
@@ -411,6 +429,19 @@
         </select>
         <span class="field__hint" data-personal-hint data-i18n="settings.personalHint" hidden></span>
       </label>
+      <label class="checkbox">
+        <input type="checkbox" name="openInNewTab"> <span data-i18n="settings.openInNewTab"></span>
+      </label>
+      <label class="checkbox">
+        <input type="checkbox" name="useFavicons"> <span data-i18n="settings.useFavicons"></span>
+      </label>
+      <label class="checkbox">
+        <input type="checkbox" name="autoRenewGoogle"> <span data-i18n="settings.autoRenewGoogle"></span>
+      </label>
+      <span class="field__hint" data-personal-hint data-i18n="settings.personalHint" hidden></span>
+      </div>
+
+      <div class="settings-panel" role="tabpanel" id="settings-panel-appearance" aria-labelledby="settings-tab-appearance" data-panel="appearance" hidden>
       <label class="field">
         <span class="field__label" data-i18n="settings.mode"></span>
         <select class="input" name="mode">
@@ -439,17 +470,9 @@
         </select>
         <span class="field__hint" data-i18n="settings.layoutNarrow"></span>
       </label>
-      <label class="checkbox">
-        <input type="checkbox" name="openInNewTab"> <span data-i18n="settings.openInNewTab"></span>
-      </label>
-      <label class="checkbox">
-        <input type="checkbox" name="useFavicons"> <span data-i18n="settings.useFavicons"></span>
-      </label>
-      <label class="checkbox">
-        <input type="checkbox" name="autoRenewGoogle"> <span data-i18n="settings.autoRenewGoogle"></span>
-      </label>
-      <span class="field__hint" data-personal-hint data-i18n="settings.personalHint" hidden></span>
+      </div>
 
+      <div class="settings-panel" role="tabpanel" id="settings-panel-data" aria-labelledby="settings-tab-data" data-panel="data" hidden>
       <fieldset class="fieldset">
         <legend class="field__label" data-i18n="settings.backup"></legend>
         <div class="field__row">
@@ -459,7 +482,9 @@
           </label>
           <button type="button" class="button button--danger" id="reset-button" data-i18n="settings.reset"></button>
         </div>
+        <p class="field__error" id="backup-error" role="alert" hidden></p>
       </fieldset>
+      </div>
 
       <div class="dialog__actions">
         <span class="dialog__spacer"></span>
