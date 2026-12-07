@@ -29,6 +29,12 @@ const LOCAL_PREFIX = "personal-dashboard:";
 
 export class StorageError extends Error {}
 
+/**
+ * 保存できる JSON の長さの上限（firestore.rules の json.size() < 500000 と合わせる）。
+ * これを超えると Firestore は「権限がない」と返すので、保存する前にこちらで確かめる。
+ */
+export const MAX_JSON_LENGTH = 500000;
+
 /** firebase-config.js に値が入っているか */
 export const isConfigured = Boolean(
   firebaseConfig.apiKey && !String(firebaseConfig.apiKey).startsWith("YOUR_"),
@@ -273,6 +279,16 @@ export function setBase(json) {
   baseJson = json;
 }
 
+/** 「もと」の内容があるか（まだ一度も保存していないときや、共有を始めたばかりのときはない） */
+export function hasBase() {
+  return baseJson != null;
+}
+
+/** 最後に保存した内容の長さ（上限に近づいたら知らせるのに使う） */
+export function lastSavedLength() {
+  return lastJson ? lastJson.length : 0;
+}
+
 function parseDashboard(snap) {
   try {
     return JSON.parse(snap.data().json);
@@ -344,11 +360,15 @@ export async function save(data, mode, merge) {
         } catch { /* まとめられないときは、自分の内容で保存する */ }
       }
       const json = JSON.stringify(toWrite);
+      if (json.length >= MAX_JSON_LENGTH) {
+        throw new StorageError(t("error.tooLarge", { size: Math.ceil(json.length / 1000), max: MAX_JSON_LENGTH / 1000 }));
+      }
       if (result) result.json = json;
       lastJson = json;
       tx.set(ref, { json, updatedAt: serverTimestamp() });
     });
   } catch (err) {
+    if (err instanceof StorageError) throw err;
     throw new StorageError(describeError(err));
   }
   if (!result) baseJson = lastJson;
