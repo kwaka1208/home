@@ -321,6 +321,49 @@
   .widget__tools { display: none; gap: var(--space-1); }
   .widget__tools--always { display: inline-flex; } /* 編集モードでなくても出すボタン（リンク集の「＋」） */
 
+  /* 「⋯」メニューのボタン：マウスを乗せたとき・選んでいるときだけ出す（タッチの端末では常に）。編集中は ✎ があるので出さない */
+  .widget__menu-button { opacity: 0; transition: opacity 0.15s ease; }
+  .widget:hover .widget__menu-button,
+  .widget:focus-within .widget__menu-button,
+  .widget__menu-button[aria-expanded="true"] { opacity: 1; }
+  @media (hover: none) { .widget__menu-button { opacity: 0.7; } }
+  [data-editing] .widget__menu-button { display: none; }
+  .widget__title-text--auto { color: var(--color-text-muted); font-weight: 500; }
+
+  .menu {
+    position: absolute;
+    z-index: 50;
+    display: grid;
+    min-width: 180px;
+    max-width: min(280px, calc(100vw - 16px));
+    max-height: min(60vh, 420px);
+    overflow: auto;
+    padding: var(--space-1);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: linear-gradient(var(--color-surface), var(--color-surface)), var(--color-bg);
+    box-shadow: var(--shadow-raised);
+  }
+  .menu__item {
+    padding: var(--space-2) var(--space-3);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    text-align: left;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .menu__item:hover, .menu__item:focus-visible { background: var(--color-surface-hover); outline: none; }
+  .menu__item--indent { padding-left: var(--space-5); }
+  .menu__item--danger { color: var(--color-danger); }
+  .menu__label { padding: var(--space-2) var(--space-3) 2px; color: var(--color-text-muted); font-size: var(--font-size-xs); }
+  .menu__separator { height: 1px; margin: var(--space-1) 0; background: var(--color-border); }
+
   .widget__body {
     flex: 1 1 auto; /* 見出しを除いた残りの高さは本文が受け持つ */
     min-width: 0;
@@ -1352,6 +1395,48 @@
   }
   .dialog--wide { width: min(640px, calc(100vw - 2 * var(--space-4))); }
   .dialog::backdrop { background: var(--color-backdrop); }
+
+  /* ---------- すべてを探す（Ctrl / ⌘ + K） ---------- */
+  .palette { align-self: start; margin-top: 12vh; }
+  .palette__body { display: grid; gap: var(--space-2); padding: var(--space-3); }
+  .palette__input { font-size: var(--font-size-md); }
+  .palette__list { display: grid; gap: 2px; max-height: min(55vh, 480px); margin: 0; padding: 0; overflow: auto; list-style: none; }
+  .palette__item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+  .palette__item[aria-selected="true"] { background: var(--color-surface-hover); box-shadow: inset 3px 0 0 var(--color-accent); }
+  .palette__icon { flex: none; width: 1.4em; text-align: center; }
+  .palette__text { display: grid; flex: 1; min-width: 0; }
+  .palette__title, .palette__detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .palette__title { font-size: var(--font-size-sm); }
+  .palette__detail { color: var(--color-text-muted); font-size: var(--font-size-xs); }
+  .palette__kind { flex: none; color: var(--color-text-muted); font-size: var(--font-size-xs); }
+  .palette__empty { padding: var(--space-3); color: var(--color-text-muted); font-size: var(--font-size-sm); }
+  .palette__hint { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-xs); }
+
+  /* ---------- 設定のタブ（一般・見た目・データ） ---------- */
+  .settings-tabs { display: flex; gap: var(--space-1); border-bottom: var(--border-width) solid var(--color-border); }
+  .settings-tabs__tab {
+    margin-bottom: -1px;
+    padding: var(--space-2) var(--space-3);
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    cursor: pointer;
+  }
+  .settings-tabs__tab[aria-selected="true"] { border-bottom-color: var(--color-accent); color: var(--color-text); font-weight: 600; }
+  .settings-panel { display: grid; gap: var(--space-4); }
+  .settings-panel[hidden] { display: none; }
+  .field__error { margin: var(--space-2) 0 0; color: var(--color-danger); font-size: var(--font-size-sm); }
+  .field__error[hidden] { display: none; }
 
   /* ---------- ウィジェットを追加（種類を選ぶ一覧） ---------- */
   #widget-picker { width: min(760px, calc(100vw - 2 * var(--space-4))); }
