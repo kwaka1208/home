@@ -36,6 +36,9 @@
       <div class="app-header__actions">
         <div class="app-header__actions" id="header-actions" hidden>
           <span class="save-status" id="save-status" role="status" aria-live="polite"></span>
+          <button type="button" class="button" id="add-widget-open" data-i18n-title="dashboard.addWidgetTitle">
+            <span class="button__icon" aria-hidden="true">＋</span><span class="button__label" data-i18n="header.add"></span>
+          </button>
           <button type="button" class="button" id="edit-toggle" aria-pressed="false">
             <span class="button__icon" aria-hidden="true">✎</span><span class="button__label" data-i18n="common.edit"></span>
           </button>
@@ -87,23 +90,8 @@
 
       <label class="field">
         <span class="field__label" data-i18n="dialog.type"></span>
-        <select class="input" name="type">
-          <option value="links" data-i18n="widget.links"></option>
-          <option value="note" data-i18n="widget.note"></option>
-          <option value="clock" data-i18n="widget.clock"></option>
-          <option value="search" data-i18n="widget.search"></option>
-          <option value="embed" data-i18n="typeOption.embed"></option>
-          <option value="todo" data-i18n="typeOption.todo"></option>
-          <option value="photo" data-i18n="typeOption.photo"></option>
-          <option value="calendar" data-i18n="typeOption.calendar"></option>
-          <option value="mail" data-i18n="typeOption.mail"></option>
-          <option value="weather" data-i18n="widget.weather"></option>
-          <option value="timer" data-i18n="widget.timer"></option>
-          <option value="worldclock" data-i18n="widget.worldclock"></option>
-          <option value="habit" data-i18n="widget.habit"></option>
-          <option value="github" data-i18n="typeOption.github"></option>
-          <option value="yamato" data-i18n="typeOption.yamato"></option>
-        </select>
+        <!-- 選択肢は js/app.js の renderTypeOptions() が分類ごとに作る（js/widget-catalog.js） -->
+        <select class="input" name="type"></select>
       </label>
 
       <label class="field">
@@ -339,6 +327,54 @@
     </form>
   </dialog>
 
+  <!-- Claude のセッションの追加・編集 -->
+  <dialog class="dialog" id="session-dialog">
+    <form method="dialog" class="dialog__body" id="session-form">
+      <h2 class="dialog__title" id="session-dialog-title"></h2>
+
+      <label class="field">
+        <span class="field__label" data-i18n="claude.url"></span>
+        <input class="input" name="url" type="url" required placeholder="https://claude.ai/code/session_…">
+      </label>
+      <label class="field">
+        <span class="field__label" data-i18n="claude.title"></span>
+        <input class="input" name="title" maxlength="120" data-i18n-placeholder="claude.titlePlaceholder">
+      </label>
+      <label class="field">
+        <span class="field__label" data-i18n="claude.status"></span>
+        <select class="input" name="status">
+          <option value="active" data-i18n="claude.status.active"></option>
+          <option value="review" data-i18n="claude.status.review"></option>
+          <option value="done" data-i18n="claude.status.done"></option>
+        </select>
+      </label>
+      <label class="field">
+        <span class="field__label" data-i18n="claude.note"></span>
+        <textarea class="input" name="note" rows="3" maxlength="500" data-i18n-placeholder="claude.notePlaceholder"></textarea>
+      </label>
+
+      <div class="dialog__actions">
+        <button type="button" class="button button--danger" id="session-delete" data-i18n="common.delete"></button>
+        <span class="dialog__spacer"></span>
+        <button value="cancel" class="button" formnovalidate data-i18n="common.cancel"></button>
+        <button value="ok" class="button button--primary" data-i18n="common.save"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ウィジェットを追加：種類を分類ごとに並べて選ぶ -->
+  <dialog class="dialog dialog--wide" id="widget-picker" data-i18n-aria-label="picker.title">
+    <div class="dialog__body picker">
+      <div class="picker__head">
+        <h2 class="dialog__title" data-i18n="picker.title"></h2>
+        <button type="button" class="button button--icon button--ghost" id="widget-picker-close" data-i18n-aria-label="common.close" data-i18n-title="common.close">×</button>
+      </div>
+      <input type="search" class="input picker__search" id="widget-picker-search" autocomplete="off"
+             data-i18n-placeholder="picker.search" data-i18n-aria-label="picker.search">
+      <div class="picker__body" id="widget-picker-list"></div>
+    </div>
+  </dialog>
+
   <!-- 1 行の文字入力（ToDo やカテゴリーの名前など） -->
   <dialog class="dialog" id="text-dialog">
     <form method="dialog" class="dialog__body" id="text-form">
@@ -401,6 +437,7 @@
           <option value="tile" data-i18n="settings.layoutTile"></option>
           <option value="flow" data-i18n="settings.layoutFlow"></option>
         </select>
+        <span class="field__hint" data-i18n="settings.layoutNarrow"></span>
       </label>
       <label class="checkbox">
         <input type="checkbox" name="openInNewTab"> <span data-i18n="settings.openInNewTab"></span>
