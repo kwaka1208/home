@@ -51,6 +51,7 @@ jobs:
           fi
 
       - name: 取り込む（firebase-config.js などは自分の内容を残す）
+        id: merge
         if: steps.check.outputs.needed == 'true'
         run: |
           git checkout -B "$BRANCH"
@@ -70,15 +71,27 @@ jobs:
             fi
             git commit --no-edit
           fi
-          # ワークフロー（.github/workflows）の変更は、この仕組みの権限では push できない
-          if [ -n "$(git diff --name-only "origin/${{ github.event.repository.default_branch }}" HEAD -- .github/workflows)" ]; then
-            echo "::error::本家で .github/workflows の中が変わったため、自動では取り込めません。README「本家の更新を取り込む」の手元で取り込む方法か、GitHub の画面での方法で取り込んでください。"
-            exit 1
+          # ワークフロー（.github/workflows）の変更は、この仕組みの権限では push できない。
+          # 失敗（赤い ✗）にはせず、手で取り込む方法を実行結果のページに出して終わる
+          CHANGED="$(git diff --name-only "origin/${{ github.event.repository.default_branch }}" HEAD -- .github/workflows)"
+          if [ -n "$CHANGED" ]; then
+            echo "::warning::本家で .github/workflows の中が変わったため、自動では取り込めません。README「本家の更新を取り込む」の B（手元の git で取り込む）で取り込んでください。"
+            {
+              echo "## 本家の更新は、手で取り込んでください"
+              echo ""
+              echo "本家で次のワークフローのファイルが変わりました。GitHub Actions の権限ではこれらを書き換えられないため、自動では取り込みませんでした。"
+              echo ""
+              echo "$CHANGED" | sed 's/^/- `/; s/$/`/'
+              echo ""
+              echo "README「本家の更新を取り込む」の **B. 手元の git で取り込む** の手順で取り込んでください。取り込むまで、このワークフローは毎回このお知らせを出して終わります。"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "blocked=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           git push --force-with-lease origin "$BRANCH"
 
       - name: Pull Request を作る（すでにあれば更新するだけ）
-        if: steps.check.outputs.needed == 'true'
+        if: steps.check.outputs.needed == 'true' && steps.merge.outputs.blocked != 'true'
         run: |
           COMPARE="${{ github.server_url }}/${{ github.repository }}/compare/${{ github.event.repository.default_branch }}...$BRANCH?expand=1"
           if [ -z "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
