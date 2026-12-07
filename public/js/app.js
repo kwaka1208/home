@@ -39,6 +39,7 @@ import { CALENDAR_SCOPE, GMAIL_SCOPE, fetchCalendarEvents, fetchGmailUnread } fr
 import { GITHUB_LISTS, describeWeather, fetchGitHub, fetchWeather, geocode } from "./services.js";
 import { addons } from "./addon-api.js";
 import { WIDGET_ICONS, WIDGET_NEEDS, catalogWithAddons, filterTypes } from "./widget-catalog.js";
+import { searchEntries, snippet } from "./palette.js";
 import { LANGUAGES, applyI18n, language, locale, localized, setLanguage, t } from "./i18n.js";
 
 /** ウィジェットの種類 → 表示名のキー（locales/*.js）。アドオンの種類は installAddon() で足す */
@@ -168,6 +169,10 @@ const el = {
   sessionForm: $("#session-form"),
   sessionDelete: $("#session-delete"),
   settingsDialog: $("#settings-dialog"),
+  palette: $("#palette"),
+  paletteInput: $("#palette-input"),
+  paletteList: $("#palette-list"),
+  backupError: $("#backup-error"),
   settingsForm: $("#settings-form"),
   themePicker: $("#theme-picker"),
   exportButton: $("#export-button"),
@@ -797,6 +802,7 @@ el.modeToggle.addEventListener("click", toggleMode);
 darkQuery?.addEventListener?.("change", () => updateModeToggle());
 
 function render() {
+  closeWidgetMenu();
   applySettings();
   destroySortables();
   stopWidgetTimers();
@@ -865,16 +871,24 @@ function renderWidget(widget) {
     links: { label: t("link.add"), run: () => openLinkDialog(widget.id, null) },
     claude: { label: t("claude.add"), run: () => openSessionDialog(widget.id, null) },
   }[widget.type];
-  const quickTools = quickAdd
-    ? h("div", { class: "widget__tools widget__tools--always" },
-      h("button", {
-        type: "button",
-        class: "button button--small button--ghost",
-        title: quickAdd.label,
-        "aria-label": quickAdd.label,
-        onclick: quickAdd.run,
-      }, "＋"))
-    : null;
+  // 「⋯」：編集モードにしなくても、設定・複製・別のタブへ移す・削除ができるメニュー（編集中は ✎ があるので隠す）
+  const quickTools = h("div", { class: "widget__tools widget__tools--always" },
+    quickAdd ? h("button", {
+      type: "button",
+      class: "button button--small button--ghost",
+      title: quickAdd.label,
+      "aria-label": quickAdd.label,
+      onclick: quickAdd.run,
+    }, "＋") : null,
+    h("button", {
+      type: "button",
+      class: "button button--small button--ghost widget__menu-button",
+      title: t("widget.menu"),
+      "aria-label": t("widget.menuAria", { name: widget.title || typeName(widget.type) }),
+      "aria-haspopup": "menu",
+      "aria-expanded": "false",
+      onclick: (event) => openWidgetMenu(widget, event.currentTarget),
+    }, "⋯"));
   if (widget.type === "todo") {
     tools.append(
       h("button", {
@@ -918,15 +932,22 @@ function renderWidget(widget) {
     }, "✎"),
   );
 
+  // 見出しを付けていないウィジェットは、編集中と、中身が「まだ使えない・空」のときだけ種類の名前を薄く出す
+  // （連携前のカレンダーなどが、何のカードかわからない空の枠に見えないように）
+  const body = renderWidgetBody(widget);
+  const isEmptyBody = body instanceof Element && (body.matches(".widget__empty") || Boolean(body.querySelector(":scope > .widget__empty")));
+  const autoTitle = !widget.title && (editing || isEmptyBody);
   section.append(
     h("header", { class: "widget__header" },
       h("span", { class: "widget__handle", title: t("widget.dragHandle"), "aria-hidden": "true" }, "⠿"),
-      h("h2", { class: "widget__title" }, h("span", { class: "widget__title-text" }, widget.title || "")),
+      h("h2", { class: "widget__title" },
+        h("span", { class: `widget__title-text${autoTitle ? " widget__title-text--auto" : ""}` },
+          widget.title || (autoTitle ? typeName(widget.type) : ""))),
       HEADER_REFRESH_WIDGETS.includes(widget.type) ? renderHeaderRefresh(widget) : null,
       quickTools,
       tools,
     ),
-    h("div", { class: "widget__body" }, renderWidgetBody(widget)),
+    h("div", { class: "widget__body" }, body),
     h("span", {
       class: "widget__resize",
       title: FIXED_ROWS[widget.type] ? t("widget.resizeWidth") : t("widget.resize"),
@@ -3409,9 +3430,11 @@ function applyFilter() {
 
 el.filter.addEventListener("input", applyFilter);
 el.filter.addEventListener("keydown", (event) => {
-  if (event.key === "Enter") {
+  if (event.key === "Enter" && !event.isComposing && event.keyCode !== 229) {
     const first = $(".link-item:not(.is-filtered-out) .link", el.dashboard);
     if (first) first.click();
+    // このタブのリンクに当てはまるものがなければ、すべてのタブ・メモなどから探す
+    else if (el.filter.value.trim()) openPalette(el.filter.value.trim());
   } else if (event.key === "Escape") {
     el.filter.value = "";
     applyFilter();
@@ -3422,6 +3445,14 @@ el.filter.addEventListener("keydown", (event) => {
 document.addEventListener("keydown", (event) => {
   const tag = document.activeElement?.tagName;
   const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+  // Ctrl / ⌘ + K：すべてを探す（入力中でも開く）
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.key === "k" || event.key === "K")) {
+    if (!state || (document.querySelector("dialog[open]") && !el.palette.open)) return;
+    event.preventDefault();
+    if (el.palette.open) el.palette.close();
+    else openPalette();
+    return;
+  }
   if (event.key === "/" && !typing && !document.querySelector("dialog[open]")) {
     event.preventDefault();
     el.filter.focus();
@@ -3431,6 +3462,128 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     toggleMode();
   }
+});
+
+/* ================================================================== */
+/* すべてを探す（Ctrl / ⌘ + K）                                           */
+/* ================================================================== */
+/*
+ * すべてのタブのリンク・Claude のセッション・メモ・ToDo・ウィジェットと、タブ・よく使う操作をまとめて探す。
+ * 何も入れていないときは、操作とタブを出す。↑↓ で選び、Enter で開く。
+ */
+const PALETTE_ICONS = { action: "⚡", tab: "📑", link: "🔗", session: "✳️", widget: "▦", note: "📝", todo: "☑️" };
+let paletteResults = [];
+let paletteActive = 0;
+
+function paletteEntries(query) {
+  const entries = [
+    { kind: "action", title: t("palette.addWidget"), run: openWidgetPicker },
+    { kind: "action", title: editing ? t("palette.finishEditing") : t("palette.startEditing"), run: () => setEditing(!editing) },
+    { kind: "action", title: t("header.toggleMode"), run: toggleMode },
+    { kind: "action", title: t("header.settings"), run: () => el.settingsOpen.click() },
+  ];
+  for (const p of state.pages) {
+    entries.push({ kind: "tab", title: p.name, detail: t("palette.tab"), run: () => switchPage(p.id) });
+  }
+  const jump = (p, w) => () => {
+    revealAfterRender = w.id;
+    if (p.id === activePageId) render();
+    else switchPage(p.id);
+  };
+  const newTab = state.settings.openInNewTab;
+  const openUrl = (url) => () => window.open(url, newTab ? "_blank" : "_self", "noopener");
+  for (const p of state.pages) {
+    for (const w of p.widgets) {
+      const name = w.title || typeName(w.type);
+      const where = state.pages.length > 1 ? `${p.name} › ${name}` : name;
+      const type = typeName(w.type);
+      const detail = [state.pages.length > 1 ? p.name : "", w.title ? type : ""].filter(Boolean).join(" · ");
+      entries.push({ kind: "widget", title: name, detail, text: type, run: jump(p, w) });
+      if (w.type === "links") {
+        for (const item of w.items || []) {
+          const url = safeUrl(item.url);
+          if (!url) continue;
+          entries.push({ kind: "link", title: item.title || hostname(url), detail: `${hostname(url)} · ${where}`, text: `${url} ${item.description || ""}`, run: openUrl(url) });
+        }
+      }
+      if (w.type === "claude") {
+        for (const session of w.sessions || []) {
+          entries.push({ kind: "session", title: sessionLabel(session), detail: `${t(`claude.status.${session.status}`)} · ${where}`, text: `${session.url} ${session.note || ""}`, run: openUrl(session.url) });
+        }
+      }
+      if (w.type === "note" && typeof w.text === "string" && w.text.trim()) {
+        entries.push({ kind: "note", title: name, detail: snippet(w.text, query), text: w.text, run: jump(p, w) });
+      }
+      if (w.type === "todo") {
+        for (const item of w.items || []) {
+          if (item.done) continue;
+          entries.push({ kind: "todo", title: item.text, detail: where, run: jump(p, w) });
+        }
+      }
+    }
+  }
+  return entries;
+}
+
+function openPalette(query = "") {
+  closeWidgetMenu();
+  el.paletteInput.value = query;
+  renderPalette();
+  el.palette.showModal();
+  el.paletteInput.focus();
+  el.paletteInput.select();
+}
+
+function renderPalette() {
+  const query = el.paletteInput.value;
+  paletteResults = searchEntries(paletteEntries(query), query);
+  paletteActive = 0;
+  el.paletteList.replaceChildren(...(paletteResults.length
+    ? paletteResults.map((entry, i) => h("li", {
+      class: "palette__item",
+      id: `palette-item-${i}`,
+      role: "option",
+      "aria-selected": String(i === paletteActive),
+      onpointermove: () => setPaletteActive(i),
+      onclick: () => runPalette(i),
+    },
+    h("span", { class: "palette__icon", "aria-hidden": "true" }, PALETTE_ICONS[entry.kind] || "•"),
+    h("span", { class: "palette__text" },
+      h("span", { class: "palette__title" }, entry.title),
+      entry.detail ? h("span", { class: "palette__detail" }, entry.detail) : null),
+    h("span", { class: "palette__kind" }, t(`palette.kind.${entry.kind}`))))
+    : [h("li", { class: "palette__empty", role: "presentation" }, t("palette.noMatch"))]));
+  el.paletteInput.setAttribute("aria-activedescendant", paletteResults.length ? "palette-item-0" : "");
+}
+
+function setPaletteActive(i) {
+  if (!paletteResults.length) return;
+  paletteActive = (i + paletteResults.length) % paletteResults.length;
+  $$(".palette__item", el.paletteList).forEach((node, n) => node.setAttribute("aria-selected", String(n === paletteActive)));
+  el.paletteInput.setAttribute("aria-activedescendant", `palette-item-${paletteActive}`);
+  $(`#palette-item-${paletteActive}`)?.scrollIntoView({ block: "nearest" });
+}
+
+function runPalette(i) {
+  const entry = paletteResults[i];
+  if (!entry) return;
+  el.palette.close();
+  entry.run();
+}
+
+el.paletteInput.addEventListener("input", renderPalette);
+el.paletteInput.addEventListener("keydown", (event) => {
+  if (event.isComposing || event.keyCode === 229) return;
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    setPaletteActive(paletteActive + (event.key === "ArrowDown" ? 1 : -1));
+  } else if (event.key === "Enter") {
+    event.preventDefault();
+    runPalette(paletteActive);
+  }
+});
+el.palette.addEventListener("click", (event) => {
+  if (event.target === el.palette) el.palette.close();
 });
 
 /* ================================================================== */
@@ -3611,13 +3764,8 @@ el.widgetDialog.addEventListener("close", () => {
   // 別のタブへ移す
   const target = state.pages.find((p) => p.id === f.page.value);
   if (target && target.id !== page().id) {
-    page().widgets = widgets().filter((w) => w.id !== widget.id);
-    target.widgets.push(widget);
-    commit();
-    showToast(t("dialog.widgetMoved", { name: widget.title || typeName(widget.type), tab: target.name }), {
-      label: t("dialog.openThatTab"),
-      run: () => switchPage(target.id),
-    });
+    revealAfterRender = null; // 別のタブに移すので、この画面では見せない
+    moveWidget(widget, target);
     return;
   }
   commit();
@@ -3626,10 +3774,16 @@ el.widgetDialog.addEventListener("close", () => {
 el.widgetDelete.addEventListener("click", () => {
   const widget = widgets().find((w) => w.id === editingWidgetId);
   if (!widget) return;
+  el.widgetDialog.close("deleted");
+  deleteWidget(widget);
+});
+
+/** ウィジェットを消す（「元に戻す」で同じ場所に戻せる） */
+function deleteWidget(widget) {
   const from = page();
   const index = from.widgets.indexOf(widget);
+  if (index < 0) return;
   from.widgets = from.widgets.filter((w) => w.id !== widget.id);
-  el.widgetDialog.close("deleted");
   commit();
   showUndo(t("dialog.widgetDeleted", { name: widget.title || typeName(widget.type) }), () => {
     if (state.pages.some((p) => p.widgets.some((w) => w.id === widget.id))) return;
@@ -3638,7 +3792,108 @@ el.widgetDelete.addEventListener("click", () => {
     if (target === page()) revealAfterRender = widget.id;
     commit();
   });
-});
+}
+
+/** ウィジェットを別のタブの最後に移す */
+function moveWidget(widget, target) {
+  if (!target || target.id === page().id) return;
+  page().widgets = widgets().filter((w) => w.id !== widget.id);
+  target.widgets.push(widget);
+  commit();
+  showToast(t("dialog.widgetMoved", { name: widget.title || typeName(widget.type), tab: target.name }), {
+    label: t("dialog.openThatTab"),
+    run: () => {
+      revealAfterRender = widget.id;
+      switchPage(target.id);
+    },
+  });
+}
+
+/** ウィジェットを中身ごと複製して、すぐ後ろに置く */
+function duplicateWidget(widget) {
+  const copy = JSON.parse(JSON.stringify(widget));
+  copy.id = uid();
+  // リンクはウィジェットをまたいでドラッグできるので、ID が重ならないよう付け直す
+  if (Array.isArray(copy.items) && widget.type === "links") copy.items = copy.items.map((item) => ({ ...item, id: uid() }));
+  if (copy.title) copy.title = t("widget.copyName", { name: copy.title });
+  widgets().splice(widgets().indexOf(widget) + 1, 0, copy);
+  revealAfterRender = copy.id;
+  commit();
+}
+
+/* ------------------------------------------------------------------ */
+/* 「⋯」メニュー                                                         */
+/* ------------------------------------------------------------------ */
+
+let openMenu = null; // { node, button }
+
+function closeWidgetMenu({ focus = false } = {}) {
+  if (!openMenu) return;
+  const { node, button } = openMenu;
+  openMenu = null;
+  node.remove();
+  button.setAttribute("aria-expanded", "false");
+  if (focus && button.isConnected) button.focus();
+}
+
+function openWidgetMenu(widget, button) {
+  if (openMenu?.button === button) {
+    closeWidgetMenu();
+    return;
+  }
+  closeWidgetMenu();
+  const item = (label, run, extra = "") => h("button", {
+    type: "button", role: "menuitem", class: `menu__item${extra}`, tabindex: "-1",
+    onclick: () => { closeWidgetMenu(); run(); },
+  }, label);
+  const others = state.pages.filter((p) => p.id !== page().id);
+  const node = h("div", { class: "menu", role: "menu", "aria-label": widget.title || typeName(widget.type) },
+    item(t("widget.menuSettings"), () => openWidgetDialog(widget.id)),
+    item(t("widget.menuDuplicate"), () => duplicateWidget(widget)),
+    ...(others.length ? [
+      h("div", { class: "menu__label", role: "presentation" }, t("widget.menuMoveTo")),
+      ...others.map((p) => item(p.name, () => moveWidget(widget, p), " menu__item--indent")),
+    ] : []),
+    h("div", { class: "menu__separator", role: "separator" }),
+    item(t("common.delete"), () => deleteWidget(widget), " menu__item--danger"));
+  document.body.append(node);
+
+  // ボタンの下（入りきらなければ上）に、右端をそろえて出す
+  const r = button.getBoundingClientRect();
+  const width = node.offsetWidth;
+  const height = node.offsetHeight;
+  const left = Math.max(8, Math.min(r.right - width, innerWidth - width - 8));
+  const top = r.bottom + 4 + height > innerHeight && r.top - 4 - height > 0 ? r.top - 4 - height : r.bottom + 4;
+  node.style.left = `${left + scrollX}px`;
+  node.style.top = `${top + scrollY}px`;
+
+  button.setAttribute("aria-expanded", "true");
+  openMenu = { node, button };
+  const items = $$(".menu__item", node);
+  items[0]?.focus();
+  node.addEventListener("keydown", (event) => {
+    const i = items.indexOf(document.activeElement);
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const next = (i + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+      items[next].focus();
+    } else if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      items[event.key === "Home" ? 0 : items.length - 1].focus();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeWidgetMenu({ focus: true });
+    } else if (event.key === "Tab") {
+      closeWidgetMenu({ focus: true });
+    }
+  });
+}
+
+document.addEventListener("pointerdown", (event) => {
+  if (openMenu && !openMenu.node.contains(event.target) && !openMenu.button.contains(event.target)) closeWidgetMenu();
+}, true);
+window.addEventListener("resize", () => closeWidgetMenu());
 
 /* ================================================================== */
 /* リンクの編集                                                          */
@@ -3752,9 +4007,39 @@ el.settingsOpen.addEventListener("click", () => {
   f.openInNewTab.checked = state.settings.openInNewTab;
   f.useFavicons.checked = state.settings.useFavicons;
   f.autoRenewGoogle.checked = state.settings.autoRenewGoogle;
+  el.backupError.hidden = true;
+  showSettingsPanel("general");
   el.settingsDialog.returnValue = "";
   el.settingsDialog.showModal();
 });
+
+/** 設定の「一般」「見た目」「データ」を切り替える */
+function showSettingsPanel(name, { focus = false } = {}) {
+  for (const tab of $$(".settings-tabs__tab", el.settingsForm)) {
+    const selected = tab.dataset.panel === name;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    if (selected && focus) tab.focus();
+  }
+  for (const panel of $$(".settings-panel", el.settingsForm)) panel.hidden = panel.dataset.panel !== name;
+}
+
+for (const tab of $$(".settings-tabs__tab", el.settingsForm)) {
+  tab.addEventListener("click", () => showSettingsPanel(tab.dataset.panel));
+  tab.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+    event.preventDefault();
+    const tabs = $$(".settings-tabs__tab", el.settingsForm);
+    const next = tabs[(tabs.indexOf(tab) + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
+    showSettingsPanel(next.dataset.panel, { focus: true });
+  });
+}
+
+/** 書き出し・読み込み・初期化の失敗を、設定画面の中に出す（ブラウザの alert は使わない） */
+function showBackupError(message) {
+  el.backupError.textContent = message;
+  el.backupError.hidden = !message;
+}
 
 // 配色・テーマ・表示密度・レイアウトは選んだ時点で画面に反映して見せる（保存はまだ）
 el.settingsForm.addEventListener("change", (event) => {
@@ -3805,6 +4090,7 @@ el.importInput.addEventListener("change", async () => {
   const file = el.importInput.files?.[0];
   el.importInput.value = "";
   if (!file) return;
+  showBackupError("");
   try {
     const data = JSON.parse(await file.text());
     if (!Array.isArray(data.pages) && !Array.isArray(data.widgets)) throw new Error(t("settings.importNoWidgets"));
@@ -3814,19 +4100,20 @@ el.importInput.addEventListener("change", async () => {
     el.settingsDialog.close("imported");
     commit();
   } catch (err) {
-    alert(t("settings.importFailed", { message: err.message }));
+    showBackupError(t("settings.importFailed", { message: err.message }));
   }
 });
 
 el.resetButton.addEventListener("click", async () => {
   if (!confirm(t("settings.resetConfirm"))) return;
+  showBackupError("");
   try {
     state = withPersonal(normalize(await storage.loadDefault()));
     pickInitialPage();
     el.settingsDialog.close("reset");
     commit();
   } catch (err) {
-    alert(err.message);
+    showBackupError(err.message);
   }
 });
 

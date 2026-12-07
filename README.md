@@ -460,6 +460,7 @@ public/                      GitHub Pages で公開されるファイル
   js/merge.js                ほかの人・端末の変更とのまとめ方（3 方向のまとめ）
   js/claude.js               Claude のセッションの URL の読み取り・並べ方
   js/widget-catalog.js       「ウィジェットを追加」の分類とアイコン
+  js/palette.js              すべてを探す（Ctrl / ⌘ + K）の検索
   js/embed.js                YouTube・画像（Google ドライブ・Dropbox）の URL を表示用に変換
   js/google.js               Google カレンダー・Gmail の API の呼び出し
   js/services.js             天気（Open-Meteo）・GitHub の API の呼び出し
