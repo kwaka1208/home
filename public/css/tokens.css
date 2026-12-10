@@ -4,7 +4,8 @@
  * 見た目を変えたいときは、まずここの値を変えてください。
  * 他の CSS はすべてこの変数を参照しているので、ここだけで
  * 色・フォント・背景・カードの形・影・見出しの文字組みなどが変わります。
- * テーマ（themes.css）も、この変数を上書きしているだけです。
+ * カラーセット（themes.css）も、この変数を上書きしているだけです。
+ * 基準は、デジタル庁デザインシステム（https://design.digital.go.jp/）です。
  *
  * 色は light-dark(ライト時の値, ダーク時の値) で一度に指定します。
  * 配色モード（自動 / ライト / ダーク）は <html data-mode="..."> で切り替わります。
@@ -16,7 +17,7 @@
 
 @layer tokens {
   /*
-   * [data-preset] も対象にしているのは、設定画面のテーマ見本を
+   * [data-preset] も対象にしているのは、設定画面のカラーセットの見本を
    * 標準値から描き始めるため（見本ごとに data-preset が付いています）。
    */
   :root,
@@ -24,68 +25,87 @@
     color-scheme: light dark;
 
     /* ---------- 色 ---------- */
-    --color-bg:             light-dark(#f4f3ef, #141517);
-    --color-surface:        light-dark(#ffffff, #1e2023);
-    --color-surface-muted:  light-dark(#f0eee9, #26292d);
-    --color-surface-hover:  light-dark(#ebe9e3, #2c2f34);
-    --color-border:         light-dark(#e2dfd8, #33363b);
-    --color-text:           light-dark(#22231f, #e8e6e1);
-    --color-text-muted:     light-dark(#6b6a63, #9d9b95);
-    --color-accent:         light-dark(#2f6f5e, #6fc2a8);
-    --color-accent-contrast: light-dark(#ffffff, #10231d);
-    --color-danger:         light-dark(#b3261e, #f2847c);
-    --color-focus:          var(--color-accent);
-    --color-backdrop:       rgb(0 0 0 / 0.4);
+    /*
+     * デジタル庁デザインシステム（DADS）の色をもとにしています。
+     * 文字と背景の組み合わせは、WCAG 2.2 AA（通常の文字 4.5:1 以上、部品の境界 3:1 以上）を
+     * 満たすように選んでいます（tests/color-sets.test.mjs で確かめています）。
+     * アクセント色（--color-accent）は、カラーセット（themes.css）が上書きします。
+     */
+    --color-bg:             light-dark(#f2f2f2, #111316);   /* Solid Gray 50 */
+    --color-surface:        light-dark(#ffffff, #1d2025);
+    --color-surface-muted:  light-dark(#f2f2f2, #262a30);
+    --color-surface-hover:  light-dark(#e6e6e6, #30353c);   /* Solid Gray 100 */
+    --color-border:         light-dark(#cccccc, #4a5058);   /* 区切り線（装飾） Solid Gray 200 */
+    --color-border-strong:  light-dark(#767676, #9aa0a8);   /* 入力欄など操作できる部品の境界（3:1 以上） Solid Gray 536 */
+    --color-text:           light-dark(#1a1a1a, #f2f2f2);   /* Solid Gray 900 */
+    --color-text-muted:     light-dark(#4d4d4d, #c2c6cc);   /* Solid Gray 700 */
+    --color-accent:         light-dark(#0017c1, #9db7f9);   /* Blue 900 / Blue 300（デジタルブルー） */
+    --color-accent-hover:   light-dark(#00118f, #c5d7fb);   /* Blue 1000 / Blue 200 */
+    --color-accent-contrast: light-dark(#ffffff, #000060);
+    --color-accent-soft:    light-dark(#e8f1fe, #1b2456);   /* 選択中の背景など */
+    --color-danger:         light-dark(#ce0000, #ffa0a0);   /* Red 900 */
+    --color-success:        light-dark(#197a4b, #71c598);   /* Green 800 */
+    --color-warning:        light-dark(#8a5300, #ffc700);   /* Yellow 900（文字用） */
+    --color-info:           var(--color-accent);
+    --color-focus:          light-dark(#000000, #ffffff);   /* フォーカスリング（黒 4px ＋ 黄色の縁取り） */
+    --color-focus-ring:     #ffd43d;                        /* Yellow 300 */
+    --color-backdrop:       rgb(0 0 0 / 0.5);
 
     /* ---------- 文字 ---------- */
     /*
-     * 各 OS の標準フォント（システムフォント）を使います。
-     *   macOS / iOS : San Francisco + ヒラギノ角ゴシック
-     *   Windows     : Segoe UI + Yu Gothic UI（OS の設定による）
-     *   Android     : Roboto + Noto Sans CJK
-     * system-ui に対応していない古いブラウザ向けに、各 OS の名前も続けて書いています。
+     * DADS と同じく Noto Sans JP を使います（index.html で Google Fonts から読み込み）。
+     * 読み込めないときは、各 OS の日本語ゴシックで表示します。
+     * 文字の大きさは 16px を基本に、DADS の段階（12 / 14 / 16 / 18 / 20 / 24 / 28 / 32）から選び、
+     * 見出しとの差（ジャンプ率）は 1.25〜1.5 倍にしています。太さは 400（標準）と 700（太字）の 2 つだけ。
      */
-    --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-                 "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo,
-                 Roboto, "Noto Sans JP", sans-serif;
-    --font-serif: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif JP", serif;
-    --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    --font-sans: "Noto Sans JP", system-ui, -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+                 "Yu Gothic UI", Meiryo, sans-serif;
+    --font-serif: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif;
+    --font-mono: "Noto Sans Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
     --font-heading: var(--font-sans);      /* 見出し（ダッシュボード名・ウィジェット名） */
-    --font-size-xs: 0.75rem;
-    --font-size-sm: 0.8125rem;
-    --font-size-md: 0.9375rem;
-    --font-size-lg: 1.125rem;
-    --font-size-xl: 1.375rem;
+    --font-size-xs: 0.75rem;               /* 12px：バッジ・補足 */
+    --font-size-sm: 0.875rem;              /* 14px：補足・密な一覧 */
+    --font-size-md: 1rem;                  /* 16px：本文 */
+    --font-size-lg: 1.25rem;               /* 20px：ウィジェット名（本文の 1.25 倍） */
+    --font-size-xl: 1.5rem;                /* 24px：ダッシュボード名（本文の 1.5 倍） */
     --font-size-clock: 2.5rem;
-    --line-height: 1.6;
-    --font-weight-bold: 600;
+    --line-height: 1.7;                    /* 本文は 170% */
+    --line-height-tight: 1.4;              /* 見出し・ボタン */
+    --letter-spacing: 0.02em;
+    --font-weight-normal: 400;
+    --font-weight-bold: 700;
 
-    /* ---------- 余白 ---------- */
+    /* ---------- 余白（8px のグリッド。細かい調整に 4px と 12px） ---------- */
     --space-1: 4px;
     --space-2: 8px;
     --space-3: 12px;
     --space-4: 16px;
     --space-5: 24px;
     --space-6: 32px;
+    --space-7: 40px;
 
-    /* ---------- 形 ---------- */
-    --radius-sm: 6px;
-    --radius-md: 10px;
-    --radius-lg: 14px;
+    /* ---------- 形（DADS の角丸：4 / 8 / 12px。線は 1px、強調は 2px） ---------- */
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-full: 9999px;
     --border-width: 1px;
-    --shadow-widget: 0 1px 2px light-dark(rgb(0 0 0 / 0.05), rgb(0 0 0 / 0.3));
-    --shadow-raised: 0 8px 24px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.5));
+    --focus-outline: 4px solid var(--color-focus);
+    --focus-offset: 2px;
+    --focus-shadow: 0 0 0 2px var(--color-focus-ring);
+    --shadow-widget: 0 1px 3px light-dark(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.4));
+    --shadow-raised: 0 4px 16px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.55));
 
     /* ---------- ページ ---------- */
     --page-bg: var(--color-bg);            /* グラデーションや画像も指定できます */
-    --header-bg: color-mix(in srgb, var(--color-bg) 82%, transparent);
-    --header-border: none;
+    --header-bg: var(--color-surface);
+    --header-border: var(--border-width) solid var(--color-border);
 
     /* ---------- ダッシュボード名 ---------- */
     --app-title-font: var(--font-heading);
     --app-title-size: var(--font-size-xl);
     --app-title-weight: var(--font-weight-bold);
-    --app-title-spacing: 0.01em;
+    --app-title-spacing: var(--letter-spacing);
     --app-title-transform: none;
     --app-title-color: var(--color-text);
     --app-title-fill: none;                /* グラデーション文字にするときは背景を指定し、color を transparent に */
@@ -100,23 +120,23 @@
     --widget-backdrop: none;               /* 例: blur(16px) ですりガラス */
     --widget-header-border: none;          /* 見出しの下線 */
     --widget-title-font: var(--font-heading);
-    --widget-title-size: var(--font-size-md);
+    --widget-title-size: 1.125rem;          /* 18px */
     --widget-title-weight: var(--font-weight-bold);
-    --widget-title-spacing: normal;
+    --widget-title-spacing: var(--letter-spacing);
     --widget-title-transform: none;
     --widget-title-color: var(--color-text);
     --widget-title-prefix: "";             /* 見出しの前に付ける文字。例: "> " */
 
     /* ---------- リンク・部品 ---------- */
-    --link-radius: var(--radius-sm);
+    --link-radius: var(--radius-md);
     --link-hover-bg: var(--color-surface-hover);
     --link-hover-color: var(--color-text);
     --tile-bg: var(--color-surface-muted);
     --tile-border: none;
-    --button-radius: var(--radius-sm);
+    --button-radius: var(--radius-md);
     --button-shadow: none;
     --input-bg: var(--color-surface);
-    --search-radius: 999px;
+    --search-radius: var(--radius-md);
     --note-bg: var(--color-surface-muted);
     --clock-font: var(--font-mono);
     --clock-weight: 400;
@@ -155,7 +175,7 @@
   /* 表示密度「コンパクト」（設定画面から切り替え） */
   :root[data-density="compact"] {
     --grid-row-height: 140px;
-    --font-size-md: 0.875rem;
+    --font-size-md: 0.875rem;             /* 14px */
     --widget-padding: var(--space-3);
     --grid-gap: var(--space-2);
     --icon-size: 16px;
