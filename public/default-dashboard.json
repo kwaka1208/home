@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "title": "My Dashboard",
+  "title": "team-dashboard",
   "settings": {
     "mode": "auto",
     "preset": "",
@@ -16,6 +16,66 @@
         "en": "Home"
       },
       "widgets": [
+        {
+          "id": "team-notice",
+          "type": "announcement",
+          "title": {
+            "ja": "お知らせ",
+            "en": "Announcements"
+          },
+          "icon": "📣",
+          "size": "m",
+          "rows": 2,
+          "posts": [
+            {
+              "id": "welcome",
+              "title": "team-dashboard へようこそ",
+              "body": "- 右上の **🎨** でカラーセットを変えられます\n- **設定 → チーム** で、使える人（ドメイン・メンバー）と管理者を決めます\n- タブの **✎** から、タブごとに見られる人を指定できます",
+              "level": "info",
+              "pinned": true,
+              "author": "",
+              "postedAt": "",
+              "expiresAt": ""
+            }
+          ],
+          "showExpired": false,
+          "maxItems": 5
+        },
+        {
+          "id": "team-status",
+          "type": "status",
+          "title": {
+            "ja": "システムの状況",
+            "en": "System status"
+          },
+          "icon": "🚦",
+          "size": "s",
+          "rows": 2,
+          "items": [
+            {
+              "id": "st-mail",
+              "name": "メール",
+              "status": "ok",
+              "note": "",
+              "url": ""
+            },
+            {
+              "id": "st-vpn",
+              "name": "VPN",
+              "status": "maintenance",
+              "note": "",
+              "url": ""
+            },
+            {
+              "id": "st-wiki",
+              "name": "社内 Wiki",
+              "status": "ok",
+              "note": "",
+              "url": ""
+            }
+          ],
+          "showSummary": true
+        },
         {
           "id": "0ae491f1",
           "type": "worldclock",

@@ -95,9 +95,15 @@
   }
   [data-layout="flow"] .dashboard > [data-rows] { grid-row: auto; }
 
+  /* タブの設定で列の数を決めたとき（2〜4 列）。広い列のウィジェットは、列の数に収まるように縮める */
+  .dashboard[data-columns="2"] { --grid-columns: 2; --span-m: 1; --span-l: 2; }
+  .dashboard[data-columns="3"] { --grid-columns: 3; --span-l: 3; }
+  .dashboard[data-columns="4"] { --grid-columns: 4; }
+
   /* 中くらいの画面：2 列 */
   @media (max-width: 1080px) {
-    .dashboard {
+    .dashboard,
+    .dashboard[data-columns] {
       --grid-columns: 2;
       --span-m: 1;
       --span-l: 2;
@@ -106,7 +112,8 @@
 
   /* スマートフォン：1 列 */
   @media (max-width: 640px) {
-    .dashboard {
+    .dashboard,
+    .dashboard[data-columns] {
       --grid-columns: 1;
       --span-m: 1;
       --span-l: 1;
@@ -150,7 +157,7 @@
   }
   .app-footer__link:hover { color: var(--color-text); }
   .app-footer__version { font-variant-numeric: tabular-nums; }
-  /* 共有中の印（firebase-config.js の SHARED_DASHBOARD） */
+  /* チームで使っている印（firebase-config.js の TEAM_MODE） */
   .app-footer__shared {
     padding: 0 var(--space-2);
     border: var(--border-width) solid var(--color-border);
