@@ -19,10 +19,14 @@
     font-family: var(--font-sans);
     font-size: var(--font-size-md);
     line-height: var(--line-height);
+    letter-spacing: var(--letter-spacing);
+    font-weight: var(--font-weight-normal);
     -webkit-font-smoothing: antialiased;
+    font-feature-settings: "palt" 0;
   }
 
   h1, h2, h3, p { margin: 0; }
+  h1, h2, h3 { line-height: var(--line-height-tight); font-weight: var(--font-weight-bold); }
 
   a { color: inherit; }
 
@@ -31,10 +35,14 @@
     color: inherit;
   }
 
+  /* フォーカスリング（DADS）：黒（ダークでは白）の 4px の線と、黄色の縁取り。どの背景でも見分けられる */
   :focus-visible {
-    outline: 2px solid var(--color-focus);
-    outline-offset: 2px;
+    outline: var(--focus-outline);
+    outline-offset: var(--focus-offset);
+    box-shadow: var(--focus-shadow);
   }
+
+  ::selection { background: var(--color-accent-soft); color: var(--color-text); }
 
   [hidden] { display: none !important; }
 

@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * palette.js — すべてを探す（Ctrl / ⌘ + K）の検索
  *

@@ -20,14 +20,16 @@
     align-items: center;
     justify-content: center;
     gap: var(--space-1);
-    min-height: 36px;
-    padding: var(--space-1) var(--space-3);
-    border: var(--border-width) solid var(--color-border);
+    min-height: 40px;
+    padding: var(--space-1) var(--space-4);
+    border: var(--border-width) solid var(--color-border-strong);
     border-radius: var(--button-radius);
     background: var(--input-bg);
     box-shadow: var(--button-shadow);
     color: var(--color-text);
     font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-tight);
     cursor: pointer;
     white-space: nowrap;
     transition: background var(--transition-fast), border-color var(--transition-fast);
@@ -42,13 +44,16 @@
   }
   .button--primary:hover,
   .button[aria-pressed="true"]:hover {
-    background: color-mix(in srgb, var(--color-accent) 88%, black);
+    background: var(--color-accent-hover);
+    border-color: var(--color-accent-hover);
   }
+  .button--primary:active { background: var(--color-accent-hover); text-decoration: underline; }
 
-  .button--danger { color: var(--color-danger); }
+  .button--danger { color: var(--color-danger); border-color: currentColor; }
+  .button--ghost.button--danger { border-color: transparent; }
 
   .button--icon {
-    width: 36px;
+    width: 40px;
     padding: 0;
     font-size: var(--font-size-lg);
   }
@@ -60,15 +65,15 @@
   }
 
   .button--large {
-    min-height: 48px;
-    padding: var(--space-2) var(--space-5);
+    min-height: 56px;
+    padding: var(--space-2) var(--space-6);
     font-size: var(--font-size-md);
   }
 
   .button--small {
-    min-height: 28px;
+    min-height: 32px;
     padding: 0 var(--space-2);
-    font-size: var(--font-size-xs);
+    font-size: var(--font-size-sm);
   }
 
   @media (max-width: 640px) {
@@ -78,27 +83,41 @@
   /* ---------- 入力欄 ---------- */
   .input {
     width: 100%;
-    min-height: 36px;
+    min-height: 40px;
     padding: var(--space-1) var(--space-3);
-    border: var(--border-width) solid var(--color-border);
-    border-radius: var(--button-radius);
+    border: var(--border-width) solid var(--color-border-strong);
+    border-radius: var(--radius-md);
     background: var(--input-bg);
     color: var(--color-text);
   }
-  .input:focus { border-color: var(--color-focus); outline: none; }
+  .input:hover { border-color: var(--color-text); }
+  .input::placeholder { color: var(--color-text-muted); opacity: 1; }
+  .input[aria-invalid="true"], .input:user-invalid { border-color: var(--color-danger); border-width: 2px; }
+  .input--small { min-height: 32px; padding-block: 0; font-size: var(--font-size-sm); }
+  .input--mono { font-family: var(--font-mono); font-size: var(--font-size-sm); }
   .input--search { border-radius: var(--search-radius); padding-inline: var(--space-4); }
   .input--color { width: 56px; padding: 2px; }
 
   .field { display: grid; gap: var(--space-1); }
-  .field__label { font-size: var(--font-size-sm); color: var(--color-text-muted); }
-  .field__hint { font-size: var(--font-size-xs); color: var(--color-accent); }
+  .field__label { font-size: var(--font-size-sm); font-weight: var(--font-weight-bold); color: var(--color-text); }
+  .field__hint { font-size: var(--font-size-sm); color: var(--color-text-muted); line-height: 1.6; }
+  .field__required {
+    margin-left: var(--space-2);
+    color: var(--color-danger);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-bold);
+  }
+  .field__row--split { display: grid; grid-template-columns: minmax(0, 8rem) minmax(0, 1fr); align-items: start; }
+  .field--narrow { min-width: 0; }
+  .field--grow { min-width: 0; }
+  @media (max-width: 480px) { .field__row--split { grid-template-columns: 1fr; } }
   .field__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 
   .fieldset {
     margin: 0;
     padding: var(--space-3);
     border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
   }
 
   .checkbox {
@@ -211,16 +230,16 @@
     cursor: pointer;
     transition: color var(--transition-fast), background var(--transition-fast);
   }
-  .tab:hover { color: var(--color-text); background: var(--link-hover-bg); }
-  .tab[aria-selected="true"] { color: var(--color-text); }
+  .tab:hover { color: var(--color-text); background: var(--link-hover-bg); text-decoration: underline; }
+  .tab[aria-selected="true"] { color: var(--color-accent); }
   .tab[aria-selected="true"]::after {
     content: "";
     position: absolute;
     right: var(--space-2);
     bottom: calc(-1 * var(--border-width));
     left: var(--space-2);
-    height: 3px;
-    border-radius: 3px 3px 0 0;
+    height: 4px;
+    border-radius: 0;
     background: var(--color-accent);
   }
 
@@ -1494,7 +1513,7 @@
   .dialog__spacer { flex: 1; }
   .fieldset--plain { padding: 0; border: 0; }
 
-  /* ---------- テーマ選択（設定画面） ---------- */
+  /* ---------- カラーセットの選択（設定画面） ---------- */
   .theme-picker {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr));
@@ -1522,7 +1541,7 @@
   }
 
   /*
-   * 見本は data-preset を持つので、中ではそのテーマのトークンが効きます。
+   * 見本は data-preset を持つので、中ではそのカラーセットのトークンが効きます。
    * そのため、ここではトークンだけを使って小さなダッシュボードを描きます。
    */
   .theme-preview {
@@ -1730,4 +1749,220 @@
     text-decoration: underline;
     cursor: pointer;
   }
+}
+
+/*
+ * ================================================================
+ * team-dashboard の部品（ウィジェットの共通の枠・リンクのパーツ・
+ * お知らせ・ステータス・権限まわり）
+ * ================================================================
+ */
+@layer components {
+  /* ---------- バッジ（DADS のラベル：12px・太字・角丸 4px） ---------- */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0 var(--space-2);
+    border: var(--border-width) solid currentColor;
+    border-radius: var(--radius-sm);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-bold);
+    line-height: 1.6;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  .badge--info    { color: var(--color-accent);  background: var(--color-accent-soft); }
+  .badge--success { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 10%, var(--color-surface)); }
+  .badge--warning { color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 10%, var(--color-surface)); }
+  .badge--danger  { color: var(--color-danger);  background: color-mix(in srgb, var(--color-danger) 8%, var(--color-surface)); }
+  .badge--neutral { color: var(--color-text-muted); background: var(--color-surface-muted); }
+
+  .notice-box {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    border-left: 4px solid var(--color-accent);
+    border-radius: var(--radius-sm);
+    background: var(--color-accent-soft);
+    font-size: var(--font-size-sm);
+  }
+
+  /* ---------- ヘッダー：権限の印・カラーセット ---------- */
+  .role-badge {
+    padding: 0 var(--space-2);
+    border: var(--border-width) solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-bold);
+    line-height: 1.8;
+    white-space: nowrap;
+  }
+  .role-badge[data-role="admin"] { border-color: var(--color-accent); color: var(--color-accent); }
+  .role-badge[data-role="denied"] { border-color: var(--color-danger); color: var(--color-danger); }
+
+  .menu__swatch {
+    display: inline-block;
+    flex: none;
+    width: 1em;
+    height: 1em;
+    margin-right: var(--space-2);
+    border: var(--border-width) solid var(--color-border-strong);
+    border-radius: 50%;
+    vertical-align: -0.15em;
+  }
+
+  /* ---------- ウィジェットの共通の枠 ---------- */
+  .widget__icon { margin-right: var(--space-2); font-size: 1.1em; }
+  .widget__lock { margin-left: var(--space-1); font-size: 0.8em; vertical-align: 0.1em; }
+  .widget__title .badge { margin-left: var(--space-2); vertical-align: 0.15em; }
+  .widget__desc {
+    margin: calc(-1 * var(--space-1)) var(--widget-padding) 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    line-height: 1.6;
+  }
+  .widget__collapse { min-width: 32px; color: var(--color-text-muted); }
+
+  /* 折りたたんだウィジェット：見出しだけの高さにする（タイル表示の段数に関係なく） */
+  .dashboard > .widget[data-collapsed] { grid-row: auto; align-self: start; }
+  .widget[data-collapsed] .widget__header { padding-bottom: var(--space-2); }
+
+  /* 自分の画面で隠したウィジェット（「非表示のウィジェットを表示」のときだけ見える） */
+  .widget.is-hidden-widget { opacity: 0.6; border-style: dashed; }
+
+  /* 管理者が固定したウィジェット：メンバーには移動の取っ手・大きさ変更を出さない */
+  .widget[data-locked] { border-color: var(--color-border-strong); }
+
+  .hidden-widgets {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+
+  /* 見る権限がないとき */
+  .access-denied {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: var(--space-2);
+    justify-items: center;
+    padding: var(--space-7) var(--space-4);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    text-align: center;
+  }
+  .access-denied h2 { font-size: var(--font-size-lg); }
+  .access-denied p { color: var(--color-text-muted); font-size: var(--font-size-sm); }
+
+  /* タブ：見られる人を指定したタブの印 */
+  .tab__lock { margin-left: var(--space-1); font-size: 0.8em; }
+
+  /* ---------- リンクのパーツ ---------- */
+  .link-item--full { grid-column: 1 / -1; }
+  .link-part > :first-child { flex: 1; min-width: 0; }
+  .link-part__missing { color: var(--color-text-muted); font-size: var(--font-size-sm); }
+
+  .link-card {
+    display: grid;
+    gap: 2px;
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-text);
+    text-decoration: none;
+    transition: border-color var(--transition-fast), background var(--transition-fast);
+  }
+  .link-card:hover { border-color: var(--color-accent); background: var(--color-accent-soft); }
+  .link-card:hover .link-card__title { text-decoration: underline; }
+  .link-card__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+  .link-card__title { color: var(--color-accent); font-weight: var(--font-weight-bold); overflow-wrap: anywhere; }
+  .link-card__desc { color: var(--color-text); font-size: var(--font-size-sm); line-height: 1.6; }
+  .link-card__host { color: var(--color-text-muted); font-size: var(--font-size-xs); }
+
+  .link-param { display: grid; gap: var(--space-1); padding: var(--space-1) 0; }
+  .link-param__title { font-size: var(--font-size-sm); font-weight: var(--font-weight-bold); }
+  .link-param__row { display: flex; gap: var(--space-2); }
+  .link-param__row .input { flex: 1; min-width: 0; }
+
+  .link-heading {
+    margin: var(--space-2) 0 0;
+    padding-bottom: var(--space-1);
+    border-bottom: 2px solid var(--color-accent);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-bold);
+    letter-spacing: var(--letter-spacing);
+  }
+  .link-divider {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: var(--space-1) 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+  }
+  .link-divider::before,
+  .link-divider::after { content: ""; flex: 1; border-top: var(--border-width) solid var(--color-border); }
+  .link-divider:not(:has(.link-divider__label))::after { display: none; }
+
+  .yamato__title { font-size: var(--font-size-sm); font-weight: var(--font-weight-bold); }
+
+  /* ---------- お知らせ・掲示板 ---------- */
+  .notice-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+  .notice {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--color-border);
+    border-left: 4px solid var(--color-accent);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+  .notice--important { border-left-color: var(--color-warning); }
+  .notice--urgent { border-left-color: var(--color-danger); }
+  .notice--expired { opacity: 0.7; }
+  .notice__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .notice__badges { display: inline-flex; gap: var(--space-1); }
+  .notice__title { flex: 1; min-width: 8em; font-size: var(--font-size-md); }
+  .notice__edit { margin-left: auto; }
+  .notice__body { font-size: var(--font-size-sm); }
+  .notice__meta { color: var(--color-text-muted); font-size: var(--font-size-xs); }
+
+  /* ---------- ステータス一覧（色だけに頼らず、記号と文字でも示す） ---------- */
+  .status-board { display: grid; gap: var(--space-2); }
+  .status-summary { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+  .status-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+  .status-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) 0;
+    border-bottom: var(--border-width) solid var(--color-border);
+  }
+  .status-item:last-child { border-bottom: 0; }
+  .status-item__main { display: grid; flex: 1; min-width: 0; }
+  .status-item__name { font-weight: var(--font-weight-bold); overflow-wrap: anywhere; }
+  a.status-item__name { color: var(--color-accent); }
+  .status-item__note, .status-item__time { color: var(--color-text-muted); font-size: var(--font-size-xs); }
+  .status-chip {
+    flex: none;
+    padding: 0 var(--space-2);
+    border: var(--border-width) solid currentColor;
+    border-radius: var(--radius-sm);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-bold);
+    line-height: 1.8;
+    white-space: nowrap;
+  }
+  .status-select { width: auto; flex: none; font-weight: var(--font-weight-bold); }
+  .status-chip--ok, .status-select--ok { color: var(--color-success); }
+  .status-chip--warn, .status-select--warn { color: var(--color-warning); }
+  .status-chip--down, .status-select--down { color: var(--color-danger); }
+  .status-chip--maintenance, .status-select--maintenance { color: var(--color-accent); }
+  .status-chip--unknown, .status-select--unknown { color: var(--color-text-muted); }
+  .status-select option { color: var(--color-text); }
+
+  /* ---------- ダイアログの中 ---------- */
+  .dialog__fields, .dialog__addon-fields { display: grid; gap: var(--space-3); }
+  .picker__search { margin-bottom: var(--space-2); }
 }
