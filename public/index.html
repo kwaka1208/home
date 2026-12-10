@@ -4,8 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>Dashboard</title>
+  <title>team-dashboard</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+
+  <!-- 文字：Noto Sans JP（デジタル庁デザインシステムの標準書体）。読み込めないときは OS の書体で表示する -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&family=Noto+Sans+Mono:wght@400;700&display=swap">
 
   <!--
     CSS の読み込み順。@layer で優先順位を固定しているので、
@@ -26,7 +31,7 @@
 <body>
   <header class="app-header">
     <div class="app-header__inner">
-      <h1 class="app-header__title" id="dashboard-title">Dashboard</h1>
+      <h1 class="app-header__title" id="dashboard-title">team-dashboard</h1>
 
       <div class="app-header__search" id="header-search" hidden>
         <input type="search" id="filter" class="input input--search"
@@ -36,6 +41,7 @@
       <div class="app-header__actions">
         <div class="app-header__actions" id="header-actions" hidden>
           <span class="save-status" id="save-status" role="status" aria-live="polite"></span>
+          <span class="role-badge" id="role-badge" hidden></span>
           <button type="button" class="button" id="add-widget-open" data-i18n-title="dashboard.addWidgetTitle">
             <span class="button__icon" aria-hidden="true">＋</span><span class="button__label" data-i18n="header.add"></span>
           </button>
@@ -44,6 +50,9 @@
           </button>
           <button type="button" class="button button--icon" id="settings-open" data-i18n-aria-label="header.settings" data-i18n-title="header.settings">⚙</button>
         </div>
+        <!-- カラーセットの切り替え（デジタル庁 標準ブルー・フォレスト・インディゴ・アンバー・スレート）。ログイン前も使える -->
+        <button type="button" class="button button--icon" id="colorset-open" aria-haspopup="menu" aria-expanded="false"
+                data-i18n-aria-label="header.colorSet" data-i18n-title="header.colorSet">🎨</button>
         <!-- ライト / ダークの切り替え（D キーでも切り替わる）。ログイン前も使える -->
         <button type="button" class="button button--icon" id="mode-toggle" data-i18n-aria-label="header.toggleMode" data-i18n-title="header.toggleMode">☾</button>
       </div>
@@ -75,7 +84,7 @@
           <path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
         </svg>
       </a>
-      <span class="app-footer__version" data-i18n-title="footer.beta">v1.0 beta</span>
+      <span class="app-footer__version" data-i18n-title="footer.beta">v2.0 beta</span>
       <span class="app-footer__spacer"></span>
       <span class="app-footer__shared" id="shared-badge" data-i18n="footer.shared" data-i18n-title="footer.sharedTitle" hidden></span>
       <span id="user-email"></span>
@@ -98,6 +107,17 @@
         <span class="field__label" data-i18n="dialog.title"></span>
         <input class="input" name="title" maxlength="80">
       </label>
+
+      <div class="field__row field__row--split">
+        <label class="field field--narrow">
+          <span class="field__label" data-i18n="dialog.icon"></span>
+          <input class="input" name="icon" maxlength="8" data-i18n-placeholder="dialog.iconPlaceholder">
+        </label>
+        <label class="field field--grow">
+          <span class="field__label" data-i18n="dialog.description"></span>
+          <input class="input" name="description" maxlength="200" data-i18n-placeholder="dialog.descriptionPlaceholder">
+        </label>
+      </div>
 
       <label class="field">
         <span class="field__label" data-i18n="dialog.size"></span>
@@ -286,6 +306,8 @@
 
       <!-- アドオン（自作ウィジェット）の設定欄。public/addons/ で登録したものが、ここに自動で入る -->
       <div id="addon-fields" class="dialog__addon-fields"></div>
+      <!-- プラグインが自分で作る設定画面（settingsComponent） -->
+      <div id="plugin-settings" class="dialog__addon-fields" hidden></div>
 
       <div class="dialog__actions">
         <button type="button" class="button button--danger" id="widget-delete" data-i18n="common.delete"></button>
@@ -386,6 +408,21 @@
     </div>
   </dialog>
 
+  <!-- 設定欄（configSchema）から作る入力画面：タブの設定・リンクパーツ・お知らせ・ステータスなど -->
+  <dialog class="dialog" id="schema-dialog">
+    <form method="dialog" class="dialog__body" id="schema-form">
+      <h2 class="dialog__title" id="schema-dialog-title"></h2>
+      <div class="dialog__fields" id="schema-fields"></div>
+      <p class="field__hint" id="schema-note" hidden></p>
+      <div class="dialog__actions">
+        <button type="button" class="button button--danger" id="schema-delete" data-i18n="common.delete" hidden></button>
+        <span class="dialog__spacer"></span>
+        <button value="cancel" class="button" formnovalidate data-i18n="common.cancel"></button>
+        <button value="ok" class="button button--primary" data-i18n="common.save"></button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- 1 行の文字入力（ToDo やカテゴリーの名前など） -->
   <dialog class="dialog" id="text-dialog">
     <form method="dialog" class="dialog__body" id="text-form">
@@ -413,6 +450,7 @@
       <div class="settings-tabs" role="tablist" data-i18n-aria-label="settings.title">
         <button type="button" class="settings-tabs__tab" role="tab" id="settings-tab-general" aria-controls="settings-panel-general" data-panel="general" data-i18n="settings.tabGeneral"></button>
         <button type="button" class="settings-tabs__tab" role="tab" id="settings-tab-appearance" aria-controls="settings-panel-appearance" data-panel="appearance" data-i18n="settings.tabAppearance"></button>
+        <button type="button" class="settings-tabs__tab" role="tab" id="settings-tab-team" aria-controls="settings-panel-team" data-panel="team" data-i18n="settings.tabTeam"></button>
         <button type="button" class="settings-tabs__tab" role="tab" id="settings-tab-data" aria-controls="settings-panel-data" data-panel="data" data-i18n="settings.tabData"></button>
       </div>
 
@@ -470,6 +508,49 @@
         </select>
         <span class="field__hint" data-i18n="settings.layoutNarrow"></span>
       </label>
+      </div>
+
+      <!-- チーム：アクセス権限（第 1 階層：チーム全体）・管理者・グループの対応表（js/access.js） -->
+      <div class="settings-panel" role="tabpanel" id="settings-panel-team" aria-labelledby="settings-tab-team" data-panel="team" hidden>
+      <p class="notice-box" id="team-readonly-note" data-i18n="team.readonlyNote" hidden></p>
+      <label class="field">
+        <span class="field__label" data-i18n="team.domains"></span>
+        <textarea class="input" name="teamDomains" rows="2" placeholder="example.com" spellcheck="false"></textarea>
+        <span class="field__hint" data-i18n="team.domainsHint"></span>
+      </label>
+      <label class="field">
+        <span class="field__label" data-i18n="team.members"></span>
+        <textarea class="input" name="teamMembers" rows="3" placeholder="someone@gmail.com" spellcheck="false"></textarea>
+        <span class="field__hint" data-i18n="team.membersHint"></span>
+      </label>
+      <label class="field">
+        <span class="field__label" data-i18n="team.admins"></span>
+        <textarea class="input" name="teamAdmins" rows="2" placeholder="admin@example.com" spellcheck="false"></textarea>
+        <span class="field__hint" data-i18n="team.adminsHint"></span>
+      </label>
+      <label class="field">
+        <span class="field__label" data-i18n="team.editPolicy"></span>
+        <select class="input" name="teamEditPolicy">
+          <option value="members" data-i18n="team.editMembers"></option>
+          <option value="admins" data-i18n="team.editAdmins"></option>
+        </select>
+      </label>
+      <label class="field">
+        <span class="field__label" data-i18n="team.groups"></span>
+        <textarea class="input input--mono" name="teamGroups" rows="4" spellcheck="false"
+                  placeholder="dev@example.com: a@example.com, b@example.com"></textarea>
+        <span class="field__hint" data-i18n="team.groupsHint"></span>
+        <span class="field__row">
+          <button type="button" class="button button--small" id="team-groups-sync" data-i18n="team.groupsSync"></button>
+          <span class="field__hint" id="team-groups-status" role="status"></span>
+        </span>
+      </label>
+      <label class="field" id="team-preview-field">
+        <span class="field__label" data-i18n="team.preview"></span>
+        <input class="input" type="email" name="teamPreview" placeholder="someone@example.com" autocomplete="off">
+        <span class="field__hint" data-i18n="team.previewHint"></span>
+      </label>
+      <p class="field__error" id="team-error" role="alert" hidden></p>
       </div>
 
       <div class="settings-panel" role="tabpanel" id="settings-panel-data" aria-labelledby="settings-tab-data" data-panel="data" hidden>

@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * i18n.js — 画面の言語（多言語対応）
  *
@@ -76,9 +77,9 @@ export function addMessages(lang, messages) {
 
 /** HTML の data-i18n 系の属性を、今の言語の文言に置き換える */
 export function applyI18n(root = document) {
-  for (const node of root.querySelectorAll("[data-i18n]")) node.textContent = t(node.dataset.i18n);
+  for (const node of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll("[data-i18n]"))) node.textContent = t(node.dataset.i18n || "");
   for (const [attr, name] of [["i18nPlaceholder", "placeholder"], ["i18nTitle", "title"], ["i18nAriaLabel", "aria-label"]]) {
     const selector = `[data-${attr.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}]`;
-    for (const node of root.querySelectorAll(selector)) node.setAttribute(name, t(node.dataset[attr]));
+    for (const node of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll(selector))) node.setAttribute(name, t(node.dataset[attr] || ""));
   }
 }
