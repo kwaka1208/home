@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * merge.js — 2 つの変更をまとめる（3 方向のまとめ）
  *
@@ -39,10 +40,19 @@ export function mergeDashboards(base, local, remote) {
     ...remote,
     title: pick(base.title, local.title, remote.title),
     settings,
-    pages: mergeList(base.pages, local.pages, remote.pages, (b, l, r) => ({
-      ...r,
-      name: pick(b?.name, l.name, r.name),
-      widgets: mergeList(b?.widgets, l.widgets, r.widgets),
-    })),
+    pages: mergeList(base.pages, local.pages, remote.pages, (b, l, r) => {
+      // 中身を読めないタブ（見られる人を指定したタブの印）は、項目ごとにまとめず、どちらか一方を使う
+      if (!Array.isArray(l.widgets) || !Array.isArray(r.widgets)) return pick(b, l, r);
+      const out = { ...r };
+      // 名前・列数・見られる人など、ウィジェット以外の項目は 1 つずつ
+      for (const k of new Set([...Object.keys(l), ...Object.keys(r)])) {
+        if (k === "widgets" || k === "id") continue;
+        const v = pick(b?.[k], l[k], r[k]);
+        if (v === undefined) delete out[k];
+        else out[k] = v;
+      }
+      out.widgets = mergeList(b?.widgets, l.widgets, r.widgets);
+      return out;
+    }),
   };
 }

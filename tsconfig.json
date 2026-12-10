@@ -1,0 +1,19 @@
+{
+  // 型の検査（npm run typecheck）。ビルドの手順はなく、ブラウザがそのまま読む JavaScript を検査します。
+  // 先頭に // @ts-check と書いたファイル（ウィジェットのレジストリ・リンクのパーツ・権限など）を厳しく検査します。
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "strict": true,
+    "noImplicitAny": false,
+    "skipLibCheck": true,
+    "resolveJsonModule": true
+  },
+  "include": ["public/js/**/*.js", "public/addons/**/*.js"],
+  "exclude": ["public/vendor/**", "dist/**", "node_modules/**"]
+}

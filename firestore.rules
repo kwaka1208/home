@@ -1,46 +1,141 @@
 rules_version = '2';
 
-// Firestore のセキュリティルール
+// team-dashboard — Firestore のセキュリティルール
 //
-// 下の allowedEmails() の中を、ログインを許可する Google アカウントのメールアドレスに
-// 書き換えてから、Firebase コンソールの「Firestore Database → ルール」に
-// このファイルの内容をすべて貼り付けて「公開」してください（README の手順 4）。
+// 1. 下の adminEmails() を、管理者の Google アカウント（小文字）に書き換えます
+//    （firebase-config.js の TEAM_ADMINS と同じものにしてください）
+// 2. Firebase コンソールの「Firestore Database → ルール」に、このファイルの内容を
+//    すべて貼り付けて「公開」します（README の手順 4）
 //
-// - メールアドレスは小文字で書いてください
-// - 複数の人に使わせる場合は ['a@gmail.com', 'b@gmail.com'] のようにカンマで区切ります
-//   ・ふだんは、データは人ごとに別々に保存され、他の人のデータは読めません
-//   ・firebase-config.js で SHARED_DASHBOARD = true にすると、ここに書いた全員で
-//     dashboards/shared の 1 つのダッシュボードを共有します
+// だれが入れるか（チームモード）
+//   - 管理者：adminEmails() と、チーム設定（teamConfig/main）の admins
+//   - メンバー：allowedEmails() と、チーム設定の members（個別のアカウント）
+//   - 許可したドメイン：チーム設定の allowedDomains（例：example.co.jp）の Google アカウント
+//     ※ allowedDomains が空なら、ドメインでは誰も入れません（いちばん安全な状態）
+//
+// データの置き場所
+//   - dashboards/shared   … チームのダッシュボード（見られる人を指定したタブは、中身を除いた印だけ）
+//   - tabs/{タブの ID}     … 見られる人を指定したタブの中身。readers に入っている人と管理者だけが読める
+//   - teamConfig/main      … チーム設定。管理者だけが書ける
+//   - dashboards/{uid}     … 個人モード（TEAM_MODE = false）での、その人のダッシュボード
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function allowedEmails() {
+    // 最初の管理者（チーム設定がまだないときも、この人たちは入れる）
+    function adminEmails() {
       return ['you@example.com'];
     }
 
-    // ログインしていて、許可したメールアドレスであること
-    function isAllowed() {
+    // 個人モードや、チーム設定を作る前に入れてよい人（不要なら空のままで構いません）
+    function allowedEmails() {
+      return [];
+    }
+
+    function signedIn() {
       return request.auth != null
         && request.auth.token.email_verified == true
-        && request.auth.token.email.lower() in allowedEmails();
+        && request.auth.token.email is string;
     }
 
-    // 読み書きしてよいドキュメントか：本人のもの（dashboards/{uid}）か、共有のもの（dashboards/shared）
-    function canUse(docId) {
-      return isAllowed() && (request.auth.uid == docId || docId == 'shared');
+    function email() {
+      return request.auth.token.email.lower();
     }
 
-    // 保存する内容の形と大きさを確認する
-    function isValidDashboard() {
+    function teamConfigPath() {
+      return /databases/$(database)/documents/teamConfig/main;
+    }
+
+    function hasTeamConfig() {
+      return exists(teamConfigPath());
+    }
+
+    function teamConfig() {
+      return get(teamConfigPath()).data;
+    }
+
+    function isAdmin() {
+      return signedIn() && (
+        email() in adminEmails()
+        || (hasTeamConfig() && email() in teamConfig().admins)
+      );
+    }
+
+    function isMember() {
+      return signedIn() && (
+        isAdmin()
+        || email() in allowedEmails()
+        || (hasTeamConfig() && (
+              email() in teamConfig().members
+              || email().split('@')[1] in teamConfig().allowedDomains
+           ))
+      );
+    }
+
+    // チームのダッシュボードを書き換えてよいか（チーム設定の editPolicy："members" か "admins"）
+    function canEditShared() {
+      return isAdmin()
+        || (isMember() && (!hasTeamConfig() || teamConfig().editPolicy != 'admins'));
+    }
+
+    function isEmailList(value) {
+      return value is list && value.size() <= 2000;
+    }
+
+    function validDashboard() {
       return request.resource.data.keys().hasOnly(['json', 'updatedAt'])
         && request.resource.data.json is string
         && request.resource.data.json.size() < 500000
         && request.resource.data.updatedAt == request.time;
     }
 
+    function validTab() {
+      return request.resource.data.keys().hasOnly(['json', 'readers', 'updatedAt'])
+        && request.resource.data.json is string
+        && request.resource.data.json.size() < 500000
+        && isEmailList(request.resource.data.readers)
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    function validTeamConfig() {
+      return request.resource.data.keys().hasOnly(
+          ['allowedDomains', 'members', 'admins', 'groups', 'editPolicy', 'groupsSyncedAt', 'updatedAt'])
+        && isEmailList(request.resource.data.allowedDomains)
+        && isEmailList(request.resource.data.members)
+        && isEmailList(request.resource.data.admins)
+        && request.resource.data.groups is map
+        && request.resource.data.editPolicy in ['members', 'admins']
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    // チーム設定：メンバーは読める（自分が見られるタブを画面で判断するため）、書くのは管理者だけ
+    match /teamConfig/main {
+      allow read: if isMember();
+      allow write: if isAdmin() && validTeamConfig();
+    }
+
+    // チームのダッシュボード（shared）と、個人モードのダッシュボード（本人の uid）
     match /dashboards/{docId} {
-      allow read, delete: if canUse(docId);
-      allow create, update: if canUse(docId) && isValidDashboard();
+      allow read: if (docId == 'shared' && isMember())
+        || (docId == request.auth.uid && isMember());
+      allow create, update: if validDashboard() && (
+        (docId == 'shared' && canEditShared())
+        || (docId == request.auth.uid && isMember())
+      );
+      allow delete: if (docId == 'shared' && isAdmin()) || (docId == request.auth.uid && isMember());
+    }
+
+    // 見られる人を指定したタブ
+    match /tabs/{tabId} {
+      allow read: if isAdmin() || (isMember() && email() in resource.data.readers);
+      // 作る・消す・見られる人を変えるのは管理者だけ。メンバーは、見られるタブの中身だけ書き換えられる
+      allow create: if isAdmin() && validTab();
+      allow delete: if isAdmin();
+      allow update: if validTab() && (
+        isAdmin()
+        || (canEditShared()
+            && email() in resource.data.readers
+            && request.resource.data.readers == resource.data.readers)
+      );
     }
 
     // これ以外の場所は、すべて読み書き禁止

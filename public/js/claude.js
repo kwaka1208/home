@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * claude.js — 「Claude のセッション」ウィジェットで使う、URL の読み取りなど
  *
