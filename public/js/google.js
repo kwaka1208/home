@@ -9,6 +9,11 @@
 export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.readonly";
 /** Gmail のラベルと件数を読むための権限（メールの本文や件名は読めない） */
 export const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.labels";
+/**
+ * Google グループのメンバーを読むための権限（Google Workspace の Admin SDK・読み取りのみ）。
+ * チーム設定の「Google から取り込む」で使う。Workspace の管理者（グループを見られる管理者ロール）だけが使える。
+ */
+export const DIRECTORY_SCOPE = "https://www.googleapis.com/auth/admin.directory.group.member.readonly";
 
 import { t } from "./i18n.js";
 import { firebaseConfig } from "./firebase-config.js";
@@ -17,6 +22,7 @@ import { firebaseConfig } from "./firebase-config.js";
 const APIS = {
   "www.googleapis.com": { name: "Google Calendar API", service: "calendar-json.googleapis.com" },
   "gmail.googleapis.com": { name: "Gmail API", service: "gmail.googleapis.com" },
+  "admin.googleapis.com": { name: "Admin SDK API", service: "admin.googleapis.com" },
 };
 
 export class GoogleApiError extends Error {
@@ -144,3 +150,30 @@ export async function fetchGmailUnread(token, labelId = "INBOX") {
     unreadThreads: Number(data.threadsUnread || 0),
   };
 }
+
+/**
+ * Google グループのメンバー（ユーザーのメールアドレス、小文字）。入れ子のグループのメンバーも含める。
+ * Admin SDK Directory API の members.list（includeDerivedMembership）を使う。
+ * @param {string} token
+ * @param {string} group  グループのメールアドレス
+ * @returns {Promise<string[]>}
+ */
+export async function fetchGroupMembers(token, group) {
+  const emails = new Set();
+  let pageToken = "";
+  for (let i = 0; i < 20; i += 1) {
+    const params = new URLSearchParams({ includeDerivedMembership: "true", maxResults: "200" });
+    if (pageToken) params.set("pageToken", pageToken);
+    const data = await call(
+      `https://admin.googleapis.com/admin/directory/v1/groups/${encodeURIComponent(group)}/members?${params}`,
+      token,
+    );
+    for (const member of data.members || []) {
+      if (member.type === "USER" && member.status !== "SUSPENDED" && member.email) emails.add(String(member.email).toLowerCase());
+    }
+    pageToken = data.nextPageToken || "";
+    if (!pageToken) break;
+  }
+  return [...emails].sort();
+}
+

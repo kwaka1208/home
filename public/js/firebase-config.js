@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * firebase-config.js — あなたの Firebase プロジェクトの設定
  *
@@ -19,12 +20,23 @@ export const firebaseConfig = {
 };
 
 /**
- * 複数のアカウントで 1 つのダッシュボードを共有するか（README「複数のアカウントで共有する」）。
- * - false：ログインした人ごとに別々のダッシュボード（初期値）
- * - true ：firestore.rules の allowedEmails() に書いた全員で、同じダッシュボードを見て編集する
- *          （誰かが変更すると、開いている全員の画面にすぐ反映されます）
+ * チームで 1 つのダッシュボードを使うか（README「チームで使う」）。
+ * - true ：チームモード。firestore.rules の adminEmails() の管理者と、画面の「設定 → チーム」で
+ *          許可したドメイン・メンバーの全員で、同じダッシュボードを見て編集します（初期値）。
+ *          タブごとに見られる人（アカウント・Google グループ）を指定できます
+ * - false：ログインした人ごとに別々のダッシュボード（以前の personal-dashboard と同じ）
  */
-export const SHARED_DASHBOARD = false;
+export const TEAM_MODE = true;
+
+/**
+ * 管理者のメールアドレス（小文字）。firestore.rules の adminEmails() と同じものを書いてください。
+ * 画面で「管理者だけが使える操作」を出すのに使います（実際に守っているのは firestore.rules です）。
+ * 管理者は「設定 → チーム」で、ほかの管理者を追加することもできます。
+ */
+export const TEAM_ADMINS = ["you@example.com"];
+
+/** 以前の設定名。TEAM_MODE を書いていない古い firebase-config.js では、こちらを使います */
+export const SHARED_DASHBOARD = true;
 
 /** 読み込む Firebase JavaScript SDK のバージョン（https://www.gstatic.com/firebasejs/ から読み込みます） */
 export const FIREBASE_SDK_VERSION = "13.1.0";
