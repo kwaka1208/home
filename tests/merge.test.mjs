@@ -105,3 +105,21 @@ test("ほかの端末が先に保存していた（初期レイアウトのま�
   assert.ok(widget(merged, "added-here"), "この端末で足したものは残る");
   assert.equal(widget(merged, "default-1"), undefined, "触っていない初期レイアウトは持ち込まない");
 });
+
+test("見られる人を指定したタブ：中身のない印（stub）と、タブの設定（列・見られる人）をまとめる", () => {
+  const base = { version: 2, title: "T", settings: {}, pages: [
+    { id: "home", name: "Home", widgets: [w("a")] },
+    { id: "secret", restricted: true },
+  ] };
+  const local = clone(base);
+  local.pages[0].columns = 3;
+  const remote = clone(base);
+  remote.pages[0].access = { emails: ["x@example.com"], groups: [] };
+  remote.pages[1] = { id: "secret", restricted: true, inaccessible: true };
+  const merged = mergeDashboards(base, local, remote);
+  assert.equal(merged.pages[0].columns, 3);
+  assert.deepEqual(merged.pages[0].access, { emails: ["x@example.com"], groups: [] });
+  assert.deepEqual(merged.pages[0].widgets.map((x) => x.id), ["a"]);
+  assert.equal(merged.pages[1].id, "secret");
+  assert.equal(merged.pages[1].widgets, undefined);
+});
