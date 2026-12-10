@@ -299,6 +299,12 @@ export async function loadTeamConfig() {
     const snap = await fb.storeMod.getDoc(fb.storeMod.doc(fb.db, ...TEAM_CONFIG_PATH));
     return snap.exists() ? snap.data() : null;
   } catch (err) {
+    // 以前の firestore.rules のまま（teamConfig を読む許可がない）でも、ダッシュボードは開けるようにする。
+    // チームの設定はないものとして扱う（権限はサーバーのルールが守っている）
+    if (err?.code === "permission-denied") {
+      console.warn("teamConfig/main を読めませんでした。最新の firestore.rules を公開してください。", err);
+      return null;
+    }
     throw new StorageError(describeError(err));
   }
 }
