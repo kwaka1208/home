@@ -819,6 +819,8 @@ let teamConfig = normalizeTeamConfig(null);
 let hiddenPages = [];
 /** ローカルモードで「このアカウントとして見る」（権限のプレビュー） */
 let previewEmail = "";
+/** firestore.rules に確かめて、管理者だったか（ログインしたときに storage.checkAdmin() で確かめる） */
+let serverAdmin = false;
 /** プレビューのアカウントが、チームに許可されていないとき */
 let accessDenied = false;
 let currentName = "";
@@ -837,6 +839,7 @@ function viewerEmail() {
 function isAdmin() {
   if (!teamFeatures()) return true;
   if (storageMode === "local" && !previewEmail) return true;
+  if (storageMode === "remote" && serverAdmin) return true; // firestore.rules に確かめた結果（adminEmails() と teamConfig の admins）
   return isAdminEmail(teamConfig, viewerEmail(), storage.TEAM_ADMINS);
 }
 
@@ -4750,6 +4753,7 @@ async function openDashboard(user) {
   setStatus(t("common.loading"));
   try {
     teamConfig = normalizeTeamConfig(await storage.loadTeamConfig());
+    serverAdmin = await storage.checkAdmin();
     previewEmail = storage.isConfigured ? "" : storage.readPreviewEmail();
     currentName = user?.displayName || "";
     const result = await storage.load();
