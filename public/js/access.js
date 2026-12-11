@@ -119,7 +119,7 @@ export function normalizeTeamConfig(raw) {
 }
 
 /**
- * 管理者か（チーム設定の admins か、firebase-config.js の TEAM_ADMINS に書いた人）。
+ * 管理者か（チーム設定の admins か、owners に渡した人）。画面では、これに加えて firestore.rules にも確かめる（storage.checkAdmin）。
  * @param {TeamConfig} config
  * @param {string} email
  * @param {string[]} [owners]
