@@ -33,7 +33,7 @@ export const TEAM_MODE = true;
  * 画面で「管理者だけが使える操作」を出すのに使います（実際に守っているのは firestore.rules です）。
  * 管理者は「設定 → チーム」で、ほかの管理者を追加することもできます。
  */
-export const TEAM_ADMINS = ["you@example.com"];
+export const TEAM_ADMINS = [];
 
 /** 以前の設定名。TEAM_MODE を書いていない古い firebase-config.js では、こちらを使います */
 export const SHARED_DASHBOARD = true;
