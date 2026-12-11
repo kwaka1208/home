@@ -27,6 +27,8 @@ const COLLECTION = "dashboards";
 const SHARED_DOC_ID = "shared";
 /** チーム設定のドキュメント（firestore.rules と合わせる） */
 const TEAM_CONFIG_PATH = ["teamConfig", "main"];
+/** 管理者だけが読める場所（checkAdmin で使う。ドキュメントは作らなくてよい） */
+const ADMIN_CHECK_PATH = ["adminCheck", "probe"];
 /** 見られる人を指定したタブの中身を置くコレクション（firestore.rules と合わせる） */
 const TABS_COLLECTION = "tabs";
 
@@ -35,7 +37,10 @@ const TABS_COLLECTION = "tabs";
  * 以前の設定（SHARED_DASHBOARD）しか書いていない firebase-config.js では、そちらを使う。
  */
 export const isShared = typeof userConfig.TEAM_MODE === "boolean" ? userConfig.TEAM_MODE : userConfig.SHARED_DASHBOARD === true;
-/** 最初から管理者にするアカウント（firebase-config.js の TEAM_ADMINS。firestore.rules の adminEmails() と同じにする） */
+/**
+ * 画面で管理者として扱うアカウント（任意。以前の firebase-config.js の TEAM_ADMINS）。
+ * ふつうは書かなくてよい：管理者かどうかは、ログインしたときに firestore.rules に確かめる（checkAdmin）
+ */
 export const TEAM_ADMINS = Array.isArray(userConfig.TEAM_ADMINS) ? userConfig.TEAM_ADMINS.map((e) => String(e).toLowerCase()) : [];
 const LOCAL_PREFIX = "team-dashboard:";
 /** 以前の名前（personal-dashboard）で、この端末に保存していたもの */
@@ -324,6 +329,24 @@ export async function saveTeamConfig(config) {
     });
   } catch (err) {
     throw new StorageError(describeError(err));
+  }
+}
+
+/**
+ * ログインしている人が管理者かを、firestore.rules に確かめる。
+ * adminCheck/probe は管理者だけが読める場所（ドキュメントはなくてよい）。読めたら管理者、断られたら管理者ではない。
+ * こうすると、管理者のメールアドレスを firebase-config.js（公開されるファイル）に書かなくて済む。
+ * 以前のルール（adminCheck がない）では、いつも false。
+ * @returns {Promise<boolean>}
+ */
+export async function checkAdmin() {
+  if (!isConfigured || !isShared || !currentUser) return false;
+  try {
+    await fb.storeMod.getDoc(fb.storeMod.doc(fb.db, ...ADMIN_CHECK_PATH));
+    return true;
+  } catch (err) {
+    if (err?.code !== "permission-denied") console.warn("管理者かを確かめられませんでした", err);
+    return false;
   }
 }
 

@@ -200,7 +200,9 @@ Google Cloud で OAuth クライアントを作る必要はありません（Fir
    }
    ```
 
-   同じメールアドレスを、手順 5 で `firebase-config.js` の `TEAM_ADMINS` にも書きます。
+   書き換えるのは、**コンソールに貼り付けたほう**です。リポジトリの `firestore.rules` は見本なので、本物のアドレスを書いてコミットしないでください
+   （公開リポジトリでは誰でも見られます。コンソールで公開したルールは外からは見えません）。
+   画面はログインしたときにこのルールに確かめて、管理者の操作を出すので、アドレスをほかの場所に書く必要はありません。
    ほかのメンバーは、あとから画面の **⚙ → チーム** で追加します（ルールを書き換え直す必要はありません）。
 6. **公開** を押します。
 
@@ -224,7 +226,7 @@ Google Cloud で OAuth クライアントを作る必要はありません（Fir
    ```
 
 5. GitHub で自分のリポジトリの `public/js/firebase-config.js` を開き、鉛筆アイコン（Edit this file）を押します。
-6. `YOUR_...` となっている 6 つの値と、`TEAM_ADMINS` の `you@example.com`（手順 4 の `adminEmails()` と同じ管理者のアドレス）を書き換えて **Commit changes** を押します。
+6. `YOUR_...` となっている 6 つの値**だけ**を、控えた値に書き換えて **Commit changes** を押します（管理者のメールアドレスは、このファイルには書きません）。
 
 > **ファイル全体を Firebase コンソールの見本で置き換えないでください。** 見本の
 > `const firebaseConfig = {` や `import { initializeApp } ...` をそのまま貼ると、画面が真っ白になります。
@@ -242,7 +244,7 @@ Google Cloud で OAuth クライアントを作る必要はありません（Fir
 >
 > export const TEAM_MODE = true;
 >
-> export const TEAM_ADMINS = ["you@example.com"];
+> export const TEAM_ADMINS = [];
 >
 > export const SHARED_DASHBOARD = true;
 >
@@ -253,7 +255,7 @@ Google Cloud で OAuth クライアントを作る必要はありません（Fir
 >
 > - 1 行目は `export const firebaseConfig = {` です（`export` が必要で、`const firebaseConfig` を二重にしない）
 > - 下の `TEAM_MODE`・`TEAM_ADMINS`・`SHARED_DASHBOARD`・`FIREBASE_SDK_VERSION`・`USE_EMULATORS_ON_LOCALHOST` の行も消さずに残します
->   （`TEAM_MODE` と `TEAM_ADMINS` は、下の「チームで使う（権限の設定）」で使います）
+>   （`TEAM_MODE` は、下の「チームで使う（権限の設定）」で使います。`TEAM_ADMINS` は空の `[]` のままにします）
 
 コミットすると、手順 2 で設定した GitHub Actions が自動で動き、1〜2 分で公開されます
 （リポジトリの **Actions** タブで進み具合を確認できます）。
@@ -290,7 +292,8 @@ team-dashboard は、最初から **チームモード**（`firebase-config.js` 
 - **許可するドメイン**：`example.co.jp` のように書くと、そのドメインの Google アカウント（Google Workspace など）は全員使えます。
   **空のときは、ドメインでは誰も入れません**（管理者と、下のメンバーだけが入れる、いちばん安全な状態）。
 - **メンバー**：ドメインの外の人など、個別に許可するアカウント。
-- **管理者**：チームの設定・タブの見られる人・ウィジェットの固定を変えられる人。`firestore.rules` の `adminEmails()` に書いた人は、いつでも管理者です。
+- **管理者**：チームの設定・タブの見られる人・ウィジェットの固定を変えられる人。Firebase コンソールで公開したルールの `adminEmails()` に書いた人は、いつでも管理者です。
+  画面は、ログインしたときにルールに確かめて（`adminCheck` を読めるか）管理者の操作を出すので、管理者のアドレスが公開されるファイルに載ることはありません。
 - **ダッシュボードを編集できる人**：「メンバー全員」か「管理者だけ」（メンバーは閲覧のみ）。
 
 **2. タブごと（タブの設定）**
