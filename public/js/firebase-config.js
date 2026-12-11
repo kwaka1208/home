@@ -29,9 +29,10 @@ export const firebaseConfig = {
 export const TEAM_MODE = true;
 
 /**
- * 管理者のメールアドレス（小文字）。firestore.rules の adminEmails() と同じものを書いてください。
- * 画面で「管理者だけが使える操作」を出すのに使います（実際に守っているのは firestore.rules です）。
- * 管理者は「設定 → チーム」で、ほかの管理者を追加することもできます。
+ * ここには管理者のメールアドレスを書かないでください（このファイルは公開されます）。
+ * 管理者は、Firebase コンソールで公開した firestore.rules の adminEmails() に書きます。
+ * 画面は、ログインしたときにルールに確かめて、管理者の操作を出します。
+ * （以前の版で書いたアドレスは、消して空の [] にして構いません）
  */
 export const TEAM_ADMINS = [];
 

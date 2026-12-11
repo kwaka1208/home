@@ -3,7 +3,8 @@ rules_version = '2';
 // team-dashboard — Firestore のセキュリティルール
 //
 // 1. 下の adminEmails() を、管理者の Google アカウント（小文字）に書き換えます
-//    （firebase-config.js の TEAM_ADMINS と同じものにしてください）
+//    ※ 書き換えるのは Firebase コンソールに貼り付けたほうだけで構いません。
+//      このファイル（リポジトリ）に本物のアドレスを書くと、公開リポジトリでは誰でも見られます
 // 2. Firebase コンソールの「Firestore Database → ルール」に、このファイルの内容を
 //    すべて貼り付けて「公開」します（README の手順 4）
 //
@@ -105,6 +106,12 @@ service cloud.firestore {
         && request.resource.data.groups is map
         && request.resource.data.editPolicy in ['members', 'admins']
         && request.resource.data.updatedAt == request.time;
+    }
+
+    // 管理者かの確認：画面が、ログインした人が管理者かを確かめるために読む（ドキュメントはなくてよい）。
+    // 管理者のメールアドレスを、公開される firebase-config.js に書かなくて済むようにするため
+    match /adminCheck/{docId} {
+      allow get: if isAdmin();
     }
 
     // チーム設定：メンバーは読める（自分が見られるタブを画面で判断するため）、書くのは管理者だけ
