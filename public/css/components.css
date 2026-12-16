@@ -560,7 +560,7 @@
   /* 2 段のウィジェットに、タイルが縦に 3 つ入る高さ */
   .link-list--grid .link {
     flex-direction: column;
-    justify-content: flex-start;
+    justify-content: center; /* タイルが伸びたときは、アイコンと名前を上下の真ん中に置く */
     gap: var(--space-1);
     padding: var(--space-2) var(--space-1); /* 左右は狭くして、名前に使える幅を広げる（日本語 6 文字が 1 行に入る） */
     text-align: center;
@@ -588,6 +588,44 @@
     white-space: normal;
     overflow-wrap: anywhere; /* 1 語が長すぎて入らないときだけ、語の途中で折り返す */
     text-wrap: balance;
+  }
+  .link-list--grid .link-item { align-items: stretch; }
+  /* 本文の高さに合わせてタイルの段数を決めたとき（app.js の fitTiles）：スクロールは 1 段ずつ止まる */
+  /* スクロールするのはタイルの一覧だけ。本文の余白に次の段のタイルがのぞかないようにする */
+  .widget__body--fit { overflow: hidden; }
+  .widget__body--fit > .link-list--grid {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-snap-type: y mandatory;
+    scrollbar-width: thin;
+  }
+  .widget__body--fit .link-list--grid .link-item { scroll-snap-align: start; }
+  /* 下にまだタイルがあるときは、一覧の下端をうっすら消して続きがあることを伝える */
+  .widget__body--fit { position: relative; }
+  .widget__body--more::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: calc(var(--widget-padding) + var(--space-4));
+    background: linear-gradient(to bottom, transparent, var(--widget-bg) calc(100% - var(--widget-padding)));
+    pointer-events: none;
+  }
+  /* 1 段ぶんの高さもないウィジェット：アイコンを小さく、名前を 1 行に */
+  .link-list--compact .link {
+    gap: 2px;
+    padding-block: var(--space-1);
+  }
+  .link-list--compact .link__icon {
+    width: var(--icon-size);
+    height: var(--icon-size);
+  }
+  .link-list--compact .link__title {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+    min-height: 0;
   }
   /* 日本語の名前は、画面がつけた区切り（<wbr>）と空白でだけ折り返す */
   .link-list--grid .link__title:lang(ja) { word-break: keep-all; }
