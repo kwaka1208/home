@@ -152,6 +152,7 @@
     --grid-row-height: 150px;            /* タイル表示の 1 段の高さ */
     --widget-padding: var(--space-4);
     --link-tile-min: 92px;               /* タイル表示のリンク 1 個の最小幅 */
+    --link-unit: 49px;                   /* リンクの高さの単位：リストの 1 行（行の間を含む）。タイル 1 個は 2 単位 */
     --icon-size: 20px;
     --icon-size-tile: 32px;
 
