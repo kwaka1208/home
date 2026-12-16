@@ -9,7 +9,7 @@ team-dashboard の見た目（色・フォント・カードの形・カラー�
 
 | 項目 | 標準値 | DADS での考え方 |
 |---|---|---|
-| フォント | **Noto Sans JP**（本文・見出し）、Noto Sans Mono（数字・コード）。読み込めないときは OS の日本語ゴシック | DADS の推奨書体 |
+| フォント | **システムフォント**（本文・見出し：Mac はヒラギノ角ゴシック、Windows は游ゴシック UI など。数字・コード：OS の等幅フォント）。Web フォントは読み込まない | 表示が速く、OS になじむ |
 | 文字の大きさ | 本文 16px（行の高さ 170%）、補足 14px、バッジ 12px、ウィジェット名 18px、ダッシュボード名 24px | タイポグラフィの段階から選び、見出しとのジャンプ率を 1.25〜1.5 倍に |
 | 文字の太さ | 400（標準）と 700（太字）の 2 つだけ | 太さを増やしすぎない |
 | 余白 | 4 / 8 / 12 / 16 / 24 / 32 / 40px（8px のグリッド） | スペーシングの段階 |
@@ -84,7 +84,7 @@ tokens  <  base  <  layout  <  components  <  themes  <  custom
 | `--color-border` / `--color-border-strong` | 区切り線 / 入力欄・ボタンの境界 |
 | `--color-danger` / `--color-success` / `--color-warning` | 削除・エラー / 成功・正常 / 注意（バッジ・ステータスの色） |
 | `--color-focus` / `--color-focus-ring` | フォーカスリングの線（黒・白）/ 縁取り（黄色） |
-| `--font-sans` / `--font-serif` / `--font-mono` | 本文 / 明朝体 / 等幅のフォント（Noto Sans JP・Noto Serif JP・Noto Sans Mono） |
+| `--font-sans` / `--font-serif` / `--font-mono` | 本文 / 明朝体 / 等幅のフォント（どれも OS のシステムフォント） |
 | `--font-heading` | 見出し（ダッシュボード名・ウィジェット名）のフォント |
 | `--font-size-*`（`xs` `sm` `md` `lg` `xl` `clock`） | 文字サイズ |
 | `--space-1` 〜 `--space-7` | 余白の段階（4px 〜 40px） |
