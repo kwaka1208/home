@@ -1209,13 +1209,11 @@ function revealWidget(id) {
 function renderWidget(widget) {
   const style = isHexColor(widget.accent) ? { "--widget-accent": widget.accent } : {};
   const canEdit = canEditWidget(widget);
-  const collapsed = personalSet("collapsed").has(widget.id);
   const hidden = personalSet("hidden").has(widget.id);
   const section = h("section", {
     class: `widget widget--${widget.type}${canEdit ? "" : " is-locked-for-me"}${hidden ? " is-hidden-widget" : ""}`,
     dataset: { id: widget.id, size: widget.size, rows: String(widget.rows), type: widget.type },
     "data-accent": isHexColor(widget.accent) ? "" : null,
-    "data-collapsed": collapsed ? "" : null,
     "data-locked": widget.locked ? "" : null,
     "aria-label": widget.title || typeName(widget.type),
   });
@@ -1231,7 +1229,7 @@ function renderWidget(widget) {
   } catch (err) {
     console.error(err);
   }
-  // 見出しの右のボタン：プラグインの操作・折りたたみ・「⋯」メニュー
+  // 見出しの右のボタン：プラグインの操作・「⋯」メニュー
   const quickTools = h("div", { class: "widget__tools widget__tools--always" },
     ...actions.map((action) => h("button", {
       type: "button",
@@ -1240,14 +1238,6 @@ function renderWidget(widget) {
       "aria-label": resolveText(action.label),
       onclick: (event) => action.run(event.currentTarget),
     }, action.icon || "＋")),
-    h("button", {
-      type: "button",
-      class: "button button--small button--ghost widget__collapse",
-      title: collapsed ? t("widget.expand") : t("widget.collapse"),
-      "aria-label": t(collapsed ? "widget.expandAria" : "widget.collapseAria", { name: widget.title || typeName(widget.type) }),
-      "aria-expanded": String(!collapsed),
-      onclick: () => toggleCollapsed(widget),
-    }, collapsed ? "▸" : "▾"),
     h("button", {
       type: "button",
       class: "button button--small button--ghost widget__menu-button",
@@ -1307,10 +1297,10 @@ function renderWidget(widget) {
   // 見出しを付けていないウィジェットは、編集中と、中身が「まだ使えない・空」のときだけ種類の名前を薄く出す
   // （連携前のカレンダーなどが、何のカードかわからない空の枠に見えないように）
   // 折りたたんだウィジェットは、中身を作らない（読み込みも止まる）
-  const body = collapsed ? null : renderWidgetBody(widget);
+  const body = renderWidgetBody(widget);
   const isEmptyBody = body instanceof Element && (body.matches(".widget__empty") || Boolean(body.querySelector(":scope > .widget__empty")));
-  const autoTitle = !widget.title && (editing || isEmptyBody || collapsed);
-  const bodyEl = collapsed ? null : h("div", { class: "widget__body" }, body);
+  const autoTitle = !widget.title && (editing || isEmptyBody);
+  const bodyEl = h("div", { class: "widget__body" }, body);
   // タイル表示のリンク集は、本文の高さにちょうど何段かのタイルが入るように合わせる（fitTiles）
   if (bodyEl?.querySelector(":scope > .link-list")) tileFitObserver?.observe(bodyEl);
   section.append(...[
@@ -1322,13 +1312,13 @@ function renderWidget(widget) {
           widget.title || (autoTitle ? typeName(widget.type) : "")),
         widget.locked ? h("span", { class: "widget__lock", title: t("widget.lockedHint"), "aria-label": t("widget.lockedHint") }, "🔒") : null,
         hidden ? h("span", { class: "badge badge--neutral" }, t("widget.hiddenBadge")) : null),
-      HEADER_REFRESH_WIDGETS.includes(widget.type) && !collapsed ? renderHeaderRefresh(widget) : null,
+      HEADER_REFRESH_WIDGETS.includes(widget.type) ? renderHeaderRefresh(widget) : null,
       quickTools,
       tools,
     ),
-    widget.description && !collapsed ? h("p", { class: "widget__desc" }, widget.description) : null,
+    widget.description ? h("p", { class: "widget__desc" }, widget.description) : null,
     bodyEl,
-    canEdit && !collapsed ? h("span", {
+    canEdit ? h("span", {
       class: "widget__resize",
       title: fixedRowsOf(widget.type) ? t("widget.resizeWidth") : t("widget.resize"),
       "aria-hidden": "true",
@@ -4377,11 +4367,9 @@ function openWidgetMenu(widget, button) {
   const canEdit = canEditWidget(widget);
   const others = state.pages.filter((p) => p.id !== page().id);
   const hidden = personalSet("hidden").has(widget.id);
-  const collapsed = personalSet("collapsed").has(widget.id);
   openPopupMenu(button, widget.title || typeName(widget.type), [
     canEdit ? { label: t("widget.menuSettings"), run: () => openWidgetDialog(widget.id) } : null,
     { label: t("widget.menuReload"), run: () => reloadWidget(widget) },
-    { label: collapsed ? t("widget.expand") : t("widget.collapse"), run: () => toggleCollapsed(widget) },
     { label: hidden ? t("widget.menuShow") : t("widget.menuHide"), run: () => toggleHidden(widget) },
     canEditDashboard() ? { label: t("widget.menuDuplicate"), run: () => duplicateWidget(widget) } : null,
     ...(canEdit && others.length ? [
@@ -4440,15 +4428,6 @@ function personalSet(name) {
 
 function writePersonalSet(name, set) {
   try { localStorage.setItem(personalKey(name), JSON.stringify([...set])); } catch { /* 使えない環境 */ }
-}
-
-function toggleCollapsed(widget) {
-  const set = personalSet("collapsed");
-  if (set.has(widget.id)) set.delete(widget.id);
-  else set.add(widget.id);
-  writePersonalSet("collapsed", set);
-  focusAfterRender = `.widget[data-id="${CSS.escape(widget.id)}"] .widget__collapse`;
-  render();
 }
 
 function toggleHidden(widget) {
