@@ -1880,12 +1880,6 @@
     font-size: var(--font-size-sm);
     line-height: 1.6;
   }
-  .widget__collapse { min-width: 32px; color: var(--color-text-muted); }
-
-  /* 折りたたんだウィジェット：見出しだけの高さにする（タイル表示の段数に関係なく） */
-  .dashboard > .widget[data-collapsed] { grid-row: auto; align-self: start; }
-  .widget[data-collapsed] .widget__header { padding-bottom: var(--space-2); }
-
   /* 自分の画面で隠したウィジェット（「非表示のウィジェットを表示」のときだけ見える） */
   .widget.is-hidden-widget { opacity: 0.6; border-style: dashed; }
 
