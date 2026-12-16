@@ -1059,7 +1059,57 @@ function setColorSet(id) {
 }
 darkQuery?.addEventListener?.("change", () => updateModeToggle());
 
+/**
+ * タイル表示のリンク集で、タイルが途中で見切れないようにする。
+ * 本文の高さに入るタイルの段数 n を求め、n 段でちょうど埋まるようにタイルの高さを少し伸ばす。
+ * ウィジェットの高さ（段数）を変えると n が変わる。入りきらないタイルは 1 段ずつスクロールして見る。
+ * 高さが中身で決まる表示（flow）のときは何もしない。
+ */
+const tileFitObserver = typeof ResizeObserver === "function"
+  ? new ResizeObserver((entries) => { for (const entry of entries) fitTiles(/** @type {HTMLElement} */ (entry.target)); })
+  : null;
+
+function fitTiles(body) {
+  const list = body.querySelector(":scope > .link-list--grid");
+  if (!(list instanceof HTMLElement)) return;
+  list.style.gridAutoRows = "";
+  list.classList.remove("link-list--compact");
+  body.classList.remove("widget__body--fit", "widget__body--more");
+  if (isFlowLayout() || !body.isConnected) return;
+  // まず元の大きさで並べて、いちばん背の高いタイルを測る
+  const natural = Math.max(0, ...[...list.children].map((item) => item.getBoundingClientRect().height));
+  if (!natural) return;
+  const style = getComputedStyle(body);
+  const available = body.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+  const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
+  const n = Math.max(1, Math.floor((available + gap) / (natural + gap)));
+  // 全部が元の大きさのまま入るなら、伸ばさない
+  const perRow = getComputedStyle(list).gridTemplateColumns.split(" ").filter(Boolean).length || 1;
+  const rowsNeeded = Math.ceil(list.querySelectorAll(":scope > :not(.is-filtered-out)").length / perRow);
+  if (rowsNeeded <= n && natural <= available) return;
+  const tile = Math.floor((available + gap) / n - gap);
+  if (tile <= 0) return;
+  list.style.gridAutoRows = `${tile}px`;
+  // 1 段ぶんの高さもないときは、名前を 1 行にして小さく詰める
+  list.classList.toggle("link-list--compact", tile < natural);
+  body.classList.add("widget__body--fit");
+  updateTileMore(list);
+  if (!list.dataset.moreWatch) {
+    list.dataset.moreWatch = "1";
+    list.addEventListener("scroll", () => updateTileMore(list), { passive: true });
+  }
+}
+
+/** 一覧の下にまだ見えていないタイルがあるかを、本文の印（下端のぼかし）に反映する */
+function updateTileMore(list) {
+  const body = list.parentElement;
+  if (!body) return;
+  const more = body.classList.contains("widget__body--fit") && list.scrollTop + list.clientHeight < list.scrollHeight - 2;
+  body.classList.toggle("widget__body--more", more);
+}
+
 function render() {
+  tileFitObserver?.disconnect();
   closeWidgetMenu();
   applySettings();
   destroySortables();
@@ -1235,6 +1285,9 @@ function renderWidget(widget) {
   const body = collapsed ? null : renderWidgetBody(widget);
   const isEmptyBody = body instanceof Element && (body.matches(".widget__empty") || Boolean(body.querySelector(":scope > .widget__empty")));
   const autoTitle = !widget.title && (editing || isEmptyBody || collapsed);
+  const bodyEl = collapsed ? null : h("div", { class: "widget__body" }, body);
+  // タイル表示のリンク集は、本文の高さにちょうど何段かのタイルが入るように合わせる（fitTiles）
+  if (bodyEl?.querySelector(":scope > .link-list--grid")) tileFitObserver?.observe(bodyEl);
   section.append(...[
     h("header", { class: "widget__header" },
       canEdit ? h("span", { class: "widget__handle", title: t("widget.dragHandle"), "aria-hidden": "true" }, "⠿") : null,
@@ -1249,7 +1302,7 @@ function renderWidget(widget) {
       tools,
     ),
     widget.description && !collapsed ? h("p", { class: "widget__desc" }, widget.description) : null,
-    collapsed ? null : h("div", { class: "widget__body" }, body),
+    bodyEl,
     canEdit && !collapsed ? h("span", {
       class: "widget__resize",
       title: fixedRowsOf(widget.type) ? t("widget.resizeWidth") : t("widget.resize"),
@@ -3778,6 +3831,8 @@ function applyFilter() {
   for (const widget of $$(".widget:not(.widget--links)", el.dashboard)) {
     widget.classList.toggle("is-filtered-out", Boolean(q));
   }
+  // 絞り込みでタイルの数が変わったので、段の合わせ方を見直す
+  for (const list of $$(".widget__body > .link-list--grid", el.dashboard)) fitTiles(/** @type {HTMLElement} */ (list.parentElement));
 }
 
 el.filter.addEventListener("input", applyFilter);
