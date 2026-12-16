@@ -482,6 +482,8 @@
     display: grid;
     gap: 2px;
   }
+  /* リストの 1 行は 1 単位、タイル 1 個は 2 単位。同じ高さのパネルに、どちらも行の切れ目でちょうど入る */
+  .link-list--list .link { min-height: calc(var(--link-unit) - 2px); }
 
   .link-list--grid {
     display: grid;
@@ -560,7 +562,8 @@
   /* 2 段のウィジェットに、タイルが縦に 3 つ入る高さ */
   .link-list--grid .link {
     flex-direction: column;
-    justify-content: center; /* タイルが伸びたときは、アイコンと名前を上下の真ん中に置く */
+    justify-content: center;
+    min-height: calc(var(--link-unit) * 2 - var(--space-2)); /* リスト 2 行ぶん（タイルの間を除く） */
     gap: var(--space-1);
     padding: var(--space-2) var(--space-1); /* 左右は狭くして、名前に使える幅を広げる（日本語 6 文字が 1 行に入る） */
     text-align: center;
@@ -593,7 +596,7 @@
   /* 本文の高さに合わせてタイルの段数を決めたとき（app.js の fitTiles）：スクロールは 1 段ずつ止まる */
   /* スクロールするのはタイルの一覧だけ。本文の余白に次の段のタイルがのぞかないようにする */
   .widget__body--fit { overflow: hidden; }
-  .widget__body--fit > .link-list--grid {
+  .widget__body--fit > .link-list {
     flex: 1 1 0;
     min-height: 0;
     overflow-y: auto;
@@ -601,7 +604,7 @@
     scroll-snap-type: y mandatory;
     scrollbar-width: thin;
   }
-  .widget__body--fit .link-list--grid .link-item { scroll-snap-align: start; }
+  .widget__body--fit .link-item { scroll-snap-align: start; }
   /* 下にまだタイルがあるときは、一覧の下端をうっすら消して続きがあることを伝える */
   .widget__body--fit { position: relative; }
   .widget__body--more::after {
