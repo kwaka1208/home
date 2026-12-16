@@ -1060,7 +1060,7 @@ function setColorSet(id) {
 darkQuery?.addEventListener?.("change", () => updateModeToggle());
 
 /**
- * タイル表示のリンク集で、タイルが途中で見切れないようにする。
+ * リンク集で、タイルやリストの行が途中で見切れないようにする（リスト表示は行の高さをそのまま使い、入りきる行で止める）。
  * タイルの大きさはどのパネルでも同じにし、本文の高さに入る段数 n を求めて、一覧の見える高さを n 段ちょうどにする。
  * ウィジェットの高さ（段数）を変えると n が変わる。入りきらないタイルは 1 段ずつスクロールして見る。
  * 高さが中身で決まる表示（flow）のときは何もしない。
@@ -1070,7 +1070,7 @@ const tileFitObserver = typeof ResizeObserver === "function"
   : null;
 
 function fitTiles(body) {
-  const list = body.querySelector(":scope > .link-list--grid");
+  const list = body.querySelector(":scope > .link-list--grid, :scope > .link-list--list");
   if (!(list instanceof HTMLElement)) return;
   list.style.gridAutoRows = "";
   list.style.height = "";
@@ -1078,11 +1078,23 @@ function fitTiles(body) {
   list.classList.remove("link-list--compact");
   body.classList.remove("widget__body--fit", "widget__body--more");
   if (isFlowLayout() || !body.isConnected) return;
+  const style = getComputedStyle(body);
+  const available = body.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+  if (list.classList.contains("link-list--list")) {
+    // リスト表示：行の高さはそのままで、いちばん下まで入りきる行のところで見える高さを止める
+    const top = list.getBoundingClientRect().top;
+    const bottoms = [...list.children].filter((item) => !item.classList.contains("is-filtered-out"))
+      .map((item) => item.getBoundingClientRect().bottom - top);
+    const fits = bottoms.filter((bottom) => bottom <= available + 0.5);
+    if (!bottoms.length || !fits.length || fits.length === bottoms.length) return; // 全部入る（または 1 行も入らない）
+    list.style.height = `${Math.ceil(fits[fits.length - 1])}px`;
+    list.style.flex = "0 0 auto";
+    finishFit(body, list);
+    return;
+  }
   // まず元の大きさで並べて、いちばん背の高いタイルを測る
   const natural = Math.max(0, ...[...list.children].map((item) => item.getBoundingClientRect().height));
   if (!natural) return;
-  const style = getComputedStyle(body);
-  const available = body.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
   const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
   const n = Math.max(1, Math.floor((available + gap) / (natural + gap)));
   const perRow = getComputedStyle(list).gridTemplateColumns.split(" ").filter(Boolean).length || 1;
@@ -1098,6 +1110,11 @@ function fitTiles(body) {
     list.style.height = `${n * (natural + gap) - gap}px`;
     list.style.flex = "0 0 auto";
   }
+  finishFit(body, list);
+}
+
+/** 見える高さを決めた一覧に、スクロールの設定と下端のぼかしを付ける */
+function finishFit(body, list) {
   body.classList.add("widget__body--fit");
   // 下端のぼかしは、一覧の下の端に重ねる
   body.style.setProperty("--tile-fade-bottom", `${Math.max(0, body.clientHeight - list.offsetTop - list.offsetHeight)}px`);
@@ -1295,7 +1312,7 @@ function renderWidget(widget) {
   const autoTitle = !widget.title && (editing || isEmptyBody || collapsed);
   const bodyEl = collapsed ? null : h("div", { class: "widget__body" }, body);
   // タイル表示のリンク集は、本文の高さにちょうど何段かのタイルが入るように合わせる（fitTiles）
-  if (bodyEl?.querySelector(":scope > .link-list--grid")) tileFitObserver?.observe(bodyEl);
+  if (bodyEl?.querySelector(":scope > .link-list")) tileFitObserver?.observe(bodyEl);
   section.append(...[
     h("header", { class: "widget__header" },
       canEdit ? h("span", { class: "widget__handle", title: t("widget.dragHandle"), "aria-hidden": "true" }, "⠿") : null,
@@ -3840,7 +3857,7 @@ function applyFilter() {
     widget.classList.toggle("is-filtered-out", Boolean(q));
   }
   // 絞り込みでタイルの数が変わったので、段の合わせ方を見直す
-  for (const list of $$(".widget__body > .link-list--grid", el.dashboard)) fitTiles(/** @type {HTMLElement} */ (list.parentElement));
+  for (const list of $$(".widget__body > .link-list", el.dashboard)) fitTiles(/** @type {HTMLElement} */ (list.parentElement));
 }
 
 el.filter.addEventListener("input", applyFilter);
