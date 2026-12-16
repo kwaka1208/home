@@ -31,6 +31,7 @@ import { COLOR_SETS, FAVICON_URL, SAVE_DELAY_MS, migrateColorSet } from "./confi
 import * as storage from "./storage.js";
 import { toYouTubeEmbed, toImageUrl, embedSandbox } from "./embed.js";
 import { mergeDashboards } from "./merge.js";
+import { breakPoints, siteName } from "./site-name.js";
 import {
   CLAUDE_NEW_CHAT_URL, CLAUDE_NEW_CODE_URL, cleanSessionTitle, nextStatus, normalizeSessions, parseClaudeUrl,
   sameSession, sortSessions,
@@ -264,6 +265,19 @@ function safeUrl(value) {
   } catch {
     return null;
   }
+}
+
+/** 名前を、折り返してよい位置に <wbr> を挟んだノードの並びにする（site-name.js の breakPoints） */
+function withBreaks(text) {
+  return breakPoints(text).flatMap((part, i) => (i === 0 ? [part] : [h("wbr"), part]));
+}
+
+/**
+ * 日本語を含む名前に lang="ja" を付ける（画面が英語のときも、文節の切れ目で折り返すように）。
+ * 付けないときは null（属性を付けない）。
+ */
+function langOf(text) {
+  return /[\u3040-\u30ff\u3400-\u9fff]/.test(text) ? "ja" : null;
 }
 
 function hostname(url) {
@@ -1363,18 +1377,19 @@ function renderLinks(widget) {
 
 function renderLinkItem(widget, item) {
   const url = safeUrl(item.url);
-  const title = item.title || hostname(url) || url;
+  // 名前がないリンクは短いサイト名を見せる（例：chatgpt、gemini.google）。正確な URL はツールチップに出る
+  const title = item.title || siteName(url) || url;
   const newTab = state.settings.openInNewTab;
   const link = h("a", {
     class: "link",
     href: url,
     target: newTab ? "_blank" : null,
     rel: newTab ? "noopener noreferrer" : "noreferrer",
-    title: item.description ? `${title}\n${item.description}` : url,
+    title: `${title}\n${item.description || url}`, // タイルで名前が「…」で切れても、全部読めるように
   },
     renderIcon(item, url, title),
     h("span", { class: "link__text" },
-      h("span", { class: "link__title" }, title),
+      h("span", { class: "link__title", lang: langOf(title) }, ...withBreaks(title)),
       item.description ? h("span", { class: "link__desc" }, item.description) : null,
     ),
   );
