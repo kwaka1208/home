@@ -1061,7 +1061,7 @@ darkQuery?.addEventListener?.("change", () => updateModeToggle());
 
 /**
  * タイル表示のリンク集で、タイルが途中で見切れないようにする。
- * 本文の高さに入るタイルの段数 n を求め、n 段でちょうど埋まるようにタイルの高さを少し伸ばす。
+ * タイルの大きさはどのパネルでも同じにし、本文の高さに入る段数 n を求めて、一覧の見える高さを n 段ちょうどにする。
  * ウィジェットの高さ（段数）を変えると n が変わる。入りきらないタイルは 1 段ずつスクロールして見る。
  * 高さが中身で決まる表示（flow）のときは何もしない。
  */
@@ -1073,6 +1073,8 @@ function fitTiles(body) {
   const list = body.querySelector(":scope > .link-list--grid");
   if (!(list instanceof HTMLElement)) return;
   list.style.gridAutoRows = "";
+  list.style.height = "";
+  list.style.flex = "";
   list.classList.remove("link-list--compact");
   body.classList.remove("widget__body--fit", "widget__body--more");
   if (isFlowLayout() || !body.isConnected) return;
@@ -1083,16 +1085,22 @@ function fitTiles(body) {
   const available = body.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
   const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
   const n = Math.max(1, Math.floor((available + gap) / (natural + gap)));
-  // 全部が元の大きさのまま入るなら、伸ばさない
   const perRow = getComputedStyle(list).gridTemplateColumns.split(" ").filter(Boolean).length || 1;
   const rowsNeeded = Math.ceil(list.querySelectorAll(":scope > :not(.is-filtered-out)").length / perRow);
-  if (rowsNeeded <= n && natural <= available) return;
-  const tile = Math.floor((available + gap) / n - gap);
-  if (tile <= 0) return;
-  list.style.gridAutoRows = `${tile}px`;
-  // 1 段ぶんの高さもないときは、名前を 1 行にして小さく詰める
-  list.classList.toggle("link-list--compact", tile < natural);
+  if (rowsNeeded <= n && natural <= available) return; // 全部入るなら、そのまま
+  if (natural > available) {
+    // 1 段ぶんの高さもないときは、名前を 1 行にして小さく詰める
+    list.style.gridAutoRows = `${Math.max(1, Math.floor(available))}px`;
+    list.classList.add("link-list--compact");
+  } else {
+    // タイルの大きさはどのパネルでも同じにし、見せる高さを n 段ちょうどにする（余りはパネルの下の余白になる）
+    list.style.gridAutoRows = `${natural}px`;
+    list.style.height = `${n * (natural + gap) - gap}px`;
+    list.style.flex = "0 0 auto";
+  }
   body.classList.add("widget__body--fit");
+  // 下端のぼかしは、一覧の下の端に重ねる
+  body.style.setProperty("--tile-fade-bottom", `${Math.max(0, body.clientHeight - list.offsetTop - list.offsetHeight)}px`);
   updateTileMore(list);
   if (!list.dataset.moreWatch) {
     list.dataset.moreWatch = "1";

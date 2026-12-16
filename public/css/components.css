@@ -608,9 +608,9 @@
     content: "";
     position: absolute;
     inset-inline: 0;
-    bottom: 0;
-    height: calc(var(--widget-padding) + var(--space-4));
-    background: linear-gradient(to bottom, transparent, var(--widget-bg) calc(100% - var(--widget-padding)));
+    bottom: var(--tile-fade-bottom, 0px); /* 一覧の下の端（app.js の fitTiles が決める） */
+    height: var(--space-5);
+    background: linear-gradient(to bottom, transparent, var(--widget-bg));
     pointer-events: none;
   }
   /* 1 段ぶんの高さもないウィジェット：アイコンを小さく、名前を 1 行に */
