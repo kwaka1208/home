@@ -41,3 +41,9 @@ test("ドットでつながった名前はドットの前で区切る。英語�
   assert.deepEqual(breakPoints("Project Board"), ["Project Board"]);
   assert.deepEqual(breakPoints("v1.2 notes"), ["v1.2 notes"]);
 });
+
+test("カタカナの切れ端はつなぎ、3 文字以上の語どうしは区切る", () => {
+  assert.deepEqual(breakPoints("スキャンデータ"), ["スキャン", "データ"]);
+  assert.deepEqual(breakPoints("GitHub リポジトリ"), ["GitHub ", "リポジトリ"]);
+  assert.deepEqual(breakPoints("ドキュメント"), ["ドキュメント"]);
+});

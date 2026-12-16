@@ -32,6 +32,18 @@ export function siteName(url) {
 const PARTICLE = /^[぀-ゟ]{1,2}$/;
 
 /**
+ * 辞書にないカタカナ語は「ポー|タル」のように細かく切れるので、2 文字以下の切れ端はつなぐ。
+ * 「スキャン|データ」のように両方が 3 文字以上なら、別の語として区切ったままにする。
+ * @param {string} prev
+ * @param {string} segment
+ */
+function katakanaFragment(prev, segment) {
+  const tail = prev.match(/[\u30a0-\u30ff]+$/)?.[0] || "";
+  const head = segment.match(/^[\u30a0-\u30ff]+/)?.[0] || "";
+  return Boolean(tail && head) && (tail.length <= 2 || head.length <= 2);
+}
+
+/**
  * 名前を、折り返してよい位置で区切る。日本語は語のまとまり（「勤怠管理」「システム」）、
  * ドットでつながった名前（gemini.google）はドットの前で区切る。
  * 返した配列の要素のあいだで折り返してよい（画面では <wbr> を挟む）。
@@ -50,7 +62,7 @@ export function breakPoints(text) {
         PARTICLE.test(segment) ||                                 // 助詞は前の語に
         /^[\s)）」』】〕、。，．・ー]/.test(segment) ||            // 閉じかっこ・句読点・空白は前の語に
         /[(（「『【〔]$/.test(prev) ||                               // 開きかっこは次の語に
-        (/[\u30a0-\u30ff]$/.test(prev) && /^[\u30a0-\u30ff]/.test(segment)) || // カタカナ語は分けない
+        katakanaFragment(prev, segment) ||                          // 「ポー」「タル」のような切れ端はつなぐ
         (/^[\u3400-\u9fff]$/.test(segment) && /[\u3400-\u9fff]$/.test(prev))   // 「集」「用」など 1 文字の漢字は前の語に
       );
       if (join) parts[parts.length - 1] += segment;
