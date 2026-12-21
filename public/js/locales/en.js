@@ -498,18 +498,11 @@ export default {
   "addon.missing": "Add-on \"{type}\" not found. Check that public/addons/index.js imports it (the data is kept).",
   "addon.error": "Add-on \"{type}\" failed: {message}",
 
-  /* ---------- 荷物の追跡（ヤマト運輸） ---------- */
-  "yamato.placeholder": "Tracking number (e.g. 1234-5678-9012)",
-  "yamato.label": "Yamato Transport tracking number",
-  "yamato.track": "Track",
-  "yamato.copy": "Copy URL",
-  "yamato.copied": "Copied the tracking URL",
-  "yamato.copyFailed": "Couldn't copy. Select the URL and copy it",
-  "yamato.invalid": "Enter a 10–12 digit tracking number (separate several with spaces or commas)",
-  "yamato.skipped": "{n} number(s) with the wrong length will be skipped",
-  "yamato.checkDigit": "{numbers} may be wrong (please check for typos)",
-  "yamato.recent": "Recently tracked",
-  "yamato.remove": "Remove from history",
+  /* ---------- コピー ---------- */
+  "common.copied": "Copied",
+  "common.copyFailed": "Couldn't copy. Select the text and copy it yourself",
+
+  /* ---------- Claude のセッション ---------- */
   "claude.add": "Add session",
   "claude.editTitle": "Edit session",
   "claude.edit": "Edit",
@@ -591,13 +584,11 @@ export default {
   "part.param": "Parameter link",
   "part.heading": "Heading",
   "part.divider": "Divider",
-  "part.yamato": "Package tracking (Yamato)",
   "part.desc.text": "Compact text-only links",
   "part.desc.card": "Prominent link with description and badge",
   "part.desc.param": "Opens a URL with what you type (search, lookups…)",
   "part.desc.heading": "A heading for a group of links",
   "part.desc.divider": "A line separating groups of links",
-  "part.desc.yamato": "Track Yamato Transport packages by number",
   "part.field.badge": "Badge",
   "part.field.badgeHint": "A short word like “New” (empty = none)",
   "part.field.button": "Button text",
