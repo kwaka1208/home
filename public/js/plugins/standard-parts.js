@@ -7,16 +7,12 @@
  *   param    入力欄つきリンク（入れた言葉を URL に埋め込んで開く。例：社内 Wiki の検索、チケット番号）
  *   heading  見出し
  *   divider  区切り線（文字を添えることもできる）
- *   yamato   荷物の追跡（ヤマト運輸）。送り状番号から荷物状況お問い合わせの URL を作る
  *
  * アイコン・ファビコン付きのクイックリンク（part を省略したリンク）は、app.js が描きます。
  * パーツの作り方は WIDGET.md の「リンクパーツを作る」を見てください。
  */
 import { registerLinkPart } from "../widgets/link-parts.js";
 import { t } from "../i18n.js";
-import {
-  formatTrackingNumber, normalizeRecent, parseTrackingNumbers, rememberNumbers, trackingCheckDigitOk, yamatoUrl,
-} from "../yamato.js";
 
 const isWebUrl = (value) => /^(https?:|mailto:|tel:)/i.test(String(value || "").trim());
 
@@ -157,101 +153,3 @@ registerLinkPart({
   render: (part, ctx) => ctx.h("div", { class: "link-divider", role: "separator" },
     part.label ? ctx.h("span", { class: "link-divider__label" }, part.label) : null),
 });
-
-/* ------------------------------------------------------------------ */
-/* 荷物の追跡（ヤマト運輸）                                             */
-/* ------------------------------------------------------------------ */
-/*
- * 以前は独立したウィジェット（type: "yamato"）だったものを、リンク集の中に置けるパーツにしました。
- * 古いウィジェットは、読み込むときに「このパーツを 1 つ入れたリンク集」に自動で置き換わります
- * （js/widgets/link-parts.js の migrateYamatoWidget）。
- * 番号は 1 回に 10 件まで（空白・カンマ・改行で区切る）。最近調べた番号は 10 件まで残す（保存データに入る）。
- */
-registerLinkPart({
-  id: "yamato",
-  name: () => t("part.yamato"),
-  description: () => t("part.desc.yamato"),
-  icon: "📦",
-  fullRow: true,
-  defaultConfig: { recent: [] },
-  normalize: (part) => { part.recent = normalizeRecent(part.recent); },
-  title: () => t("part.yamato"),
-  searchText: (part) => `${t("part.yamato")} ${(part.recent || []).map((r) => r.number).join(" ")}`,
-  render: (part, ctx) => renderYamato(part, ctx),
-});
-
-function renderYamato(part, ctx) {
-  const { h } = ctx;
-  const newTab = ctx.settings.openInNewTab;
-  const input = h("input", {
-    class: "input", name: "tracking", inputmode: "numeric", autocomplete: "off",
-    placeholder: t("yamato.placeholder"), "aria-label": t("yamato.label"),
-  });
-  const note = h("p", { class: "yamato__note", "aria-live": "polite" });
-  const urls = h("ul", { class: "yamato__urls" });
-  const urlRow = (number) => h("li", { class: "yamato__url-row" },
-    h("a", { class: "yamato__url", href: yamatoUrl(number), target: newTab ? "_blank" : null, rel: "noopener noreferrer", title: yamatoUrl(number) },
-      yamatoUrl(number)),
-    h("button", { type: "button", class: "button button--small", onclick: () => ctx.copyText(yamatoUrl(number)) }, t("yamato.copy")));
-
-  /** 入力を見て、作った URL とお知らせを出す */
-  const check = () => {
-    const { valid, invalid } = parseTrackingNumbers(input.value);
-    const messages = [];
-    if (input.value.trim() && !valid.length) messages.push(t("yamato.invalid"));
-    if (invalid.length && valid.length) messages.push(t("yamato.skipped", { n: invalid.length }));
-    const suspicious = valid.filter((n) => !trackingCheckDigitOk(n));
-    if (suspicious.length) messages.push(t("yamato.checkDigit", { numbers: suspicious.map(formatTrackingNumber).join(", ") }));
-    note.textContent = messages.join(" ");
-    note.hidden = !messages.length;
-    urls.replaceChildren(...valid.map(urlRow));
-    urls.hidden = !valid.length;
-    return valid;
-  };
-  input.addEventListener("input", check);
-  check();
-
-  const recentList = h("ul", { class: "yamato__recent", "aria-label": t("yamato.recent") });
-  const renderRecent = () => {
-    recentList.replaceChildren(...(part.recent || []).map((r) => h("li", { class: "yamato__recent-item" },
-      h("a", {
-        class: "yamato__recent-open", href: yamatoUrl(r.number), target: newTab ? "_blank" : null,
-        rel: "noopener noreferrer", title: t("yamato.track"),
-      }, formatTrackingNumber(r.number)),
-      h("span", { class: "yamato__recent-tools" },
-        h("button", {
-          type: "button", class: "button button--small button--ghost", title: t("yamato.copy"), "aria-label": t("yamato.copy"),
-          onclick: () => ctx.copyText(yamatoUrl(r.number)),
-        }, "⧉"),
-        h("button", {
-          type: "button", class: "button button--small button--ghost", title: t("yamato.remove"), "aria-label": t("yamato.remove"),
-          onclick: () => {
-            part.recent = part.recent.filter((x) => x.number !== r.number);
-            ctx.saveQuietly();
-            renderRecent();
-          },
-        }, "×")),
-    )));
-    recentList.hidden = !recentList.children.length;
-  };
-  renderRecent();
-
-  const form = h("form", { class: "yamato__form" },
-    input,
-    h("button", { class: "button button--primary", type: "submit" }, t("yamato.track")));
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const numbers = check();
-    if (!numbers.length) return;
-    // 1 回のクリックで開けるのは 1 件だけ（ブラウザがポップアップとして止めるため）。2 件目からは下の URL から開く
-    ctx.openUrl(yamatoUrl(numbers[0]));
-    part.recent = rememberNumbers(part.recent, numbers);
-    ctx.saveQuietly();
-    renderRecent();
-    if (numbers.length === 1) { input.value = ""; check(); }
-  });
-
-  return h("div", { class: "yamato" },
-    h("span", { class: "yamato__title" }, "📦 ", t("part.yamato")),
-    form, note, urls, recentList);
-}
