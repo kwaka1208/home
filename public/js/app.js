@@ -44,7 +44,7 @@ import {
   initialConfig, listWidgetPlugins, normalizeConfig, onWidgetPluginRegistered, registerWidgetPlugin, supportedSizesOf,
 } from "./widgets/registry.js";
 import {
-  LINK_PART, createPart, getLinkPart, itemSearchText, itemUrl, listLinkParts, migrateYamatoWidget, normalizeItems,
+  LINK_PART, createPart, getLinkPart, itemSearchText, itemUrl, listLinkParts, isRemovedWidget, normalizeItems,
   partTypeOf,
 } from "./widgets/link-parts.js";
 import "./plugins/index.js";
@@ -349,8 +349,8 @@ function normalize(data) {
 /** ウィジェット 1 つ分の補正 */
 function normalizeWidget(w) {
   if (!w || typeof w !== "object" || typeof w.type !== "string" || !w.type) return null;
-  // 以前の「荷物の追跡（ヤマト運輸）」ウィジェットは、そのパーツを入れたリンク集に置き換える
-  if (w.type === "yamato") w = migrateYamatoWidget(w); // 見出しは、中のパーツが出す
+  // なくした機能（荷物の追跡など）だけのウィジェットは捨てる
+  if (isRemovedWidget(w)) return null;
   // 知らない種類（アドオンを外した・まだ読み込めていないなど）は、データを消さずにそのまま残す
   const widget = {
     ...w,
@@ -368,7 +368,7 @@ function normalizeWidget(w) {
   if (!widget.description) delete widget.description;
   if (widget.type === "links") {
     widget.view = widget.view === "grid" ? "grid" : "list";
-    // リンクと、見出し・カード・荷物の追跡などのパーツ（js/widgets/link-parts.js）
+    // リンクと、見出し・カード・入力欄つきリンクなどのパーツ（js/widgets/link-parts.js）
     widget.items = normalizeItems(
       (Array.isArray(w.items) ? w.items : []).map((item) => (item && typeof item === "object"
         ? { ...item, title: localText(item.title), text: localText(item.text) ?? item.text } : item)),
@@ -1487,7 +1487,7 @@ function renderLinkItem(widget, item) {
 }
 
 /* ------------------------------------------------------------------ */
-/* リンクパーツ（見出し・区切り線・カード・入力欄つきリンク・荷物の追跡 など）     */
+/* リンクパーツ（見出し・区切り線・カード・入力欄つきリンク など）               */
 /* ------------------------------------------------------------------ */
 
 /** リンク集の「＋」：リンクか、どのパーツを足すかを選ぶメニュー */
@@ -1618,9 +1618,9 @@ function renderPartItem(widget, item) {
 async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
-    showToast(t("yamato.copied"));
+    showToast(t("common.copied"));
   } catch {
-    showToast(t("yamato.copyFailed"));
+    showToast(t("common.copyFailed"));
   }
 }
 

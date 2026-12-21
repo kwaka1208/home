@@ -165,7 +165,7 @@ tokens  <  base  <  layout  <  components  <  themes  <  custom
 | `.widget__icon`, `.widget__desc`, `.widget__lock` | 見出しのアイコン / 説明 / 固定の 🔒 |
 | `.widget[data-locked]`, `.widget.is-hidden-widget` | 管理者が固定した / 自分の画面で隠した（表示中の）ウィジェット |
 | `.dashboard[data-columns="2"]`（`3` `4`） | タブの設定で列の数を決めたとき |
-| `.link-part--text` / `--card` / `--param` / `--heading` / `--divider` / `--yamato` | リンク集のパーツ（`.link-card`・`.link-param`・`.link-heading`・`.link-divider`） |
+| `.link-part--text` / `--card` / `--param` / `--heading` / `--divider` | リンク集のパーツ（`.link-card`・`.link-param`・`.link-heading`・`.link-divider`） |
 | `.badge`, `.badge--info` / `--success` / `--warning` / `--danger` / `--neutral` | バッジ（カードのパーツ・お知らせの重要度） |
 | `.notice`, `.notice--important` / `--urgent`, `.notice__title`, `.notice__body` | お知らせ・掲示板の 1 件 |
 | `.status-item`, `.status-chip--ok` / `--warn` / `--down` / `--maintenance` / `--unknown` | ステータス一覧の 1 件 / 状況の表示 |
