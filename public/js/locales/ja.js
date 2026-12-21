@@ -498,18 +498,11 @@ export default {
   "addon.missing": "アドオン「{type}」が見つかりません。public/addons/index.js で読み込んでいるか確認してください（データは残っています）。",
   "addon.error": "アドオン「{type}」でエラーが起きました：{message}",
 
-  /* ---------- 荷物の追跡（ヤマト運輸） ---------- */
-  "yamato.placeholder": "送り状番号（例：1234-5678-9012）",
-  "yamato.label": "ヤマト運輸の送り状番号",
-  "yamato.track": "追跡",
-  "yamato.copy": "URL をコピー",
-  "yamato.copied": "追跡 URL をコピーしました",
-  "yamato.copyFailed": "コピーできませんでした。URL を選んでコピーしてください",
-  "yamato.invalid": "10〜12 桁の送り状番号を入力してください（複数のときは空白かカンマで区切ります）",
-  "yamato.skipped": "桁数が合わない {n} 件は除きます",
-  "yamato.checkDigit": "{numbers} は番号が正しくないかもしれません（打ち間違いがないか確かめてください）",
-  "yamato.recent": "最近調べた番号",
-  "yamato.remove": "履歴から消す",
+  /* ---------- コピー ---------- */
+  "common.copied": "コピーしました",
+  "common.copyFailed": "コピーできませんでした。選んでコピーしてください",
+
+  /* ---------- Claude のセッション ---------- */
   "claude.add": "セッションを追加",
   "claude.editTitle": "セッションを編集",
   "claude.edit": "編集",
@@ -591,13 +584,11 @@ export default {
   "part.param": "パラメーター付きリンク",
   "part.heading": "見出し",
   "part.divider": "区切り線",
-  "part.yamato": "荷物の追跡（ヤマト運輸）",
   "part.desc.text": "文字だけの、詰めて並べるリンク",
   "part.desc.card": "説明とバッジ付きの、目立つリンク",
   "part.desc.param": "入力した語句を URL に入れて開く（検索・番号照会など）",
   "part.desc.heading": "リンクのまとまりに付ける見出し",
   "part.desc.divider": "リンクのまとまりを区切る線",
-  "part.desc.yamato": "ヤマト運輸の送り状番号から荷物を追跡",
   "part.field.badge": "バッジ",
   "part.field.badgeHint": "「新着」「社外」など短い言葉（空なら出しません）",
   "part.field.button": "ボタンの文字",

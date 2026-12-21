@@ -1,8 +1,8 @@
-// リンクのパーツ（public/js/widgets/link-parts.js）と標準パーツ、ヤマトの移行のテスト
+// リンクのパーツ（public/js/widgets/link-parts.js）と標準パーツ、なくしたパーツの取り除きのテスト
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  createPart, getLinkPart, itemSearchText, itemUrl, listLinkParts, migrateYamatoWidget, normalizeItems, partTypeOf, registerLinkPart,
+  createPart, getLinkPart, itemSearchText, itemUrl, listLinkParts, isRemovedWidget, normalizeItems, partTypeOf, registerLinkPart,
 } from "../public/js/widgets/link-parts.js";
 import { fillTemplate } from "../public/js/plugins/standard-parts.js";
 
@@ -12,7 +12,7 @@ const uid = () => `id${++n}`;
 
 test("標準パーツが登録されている", () => {
   const ids = listLinkParts().map((p) => p.id);
-  for (const id of ["text", "card", "param", "heading", "divider", "yamato"]) assert.ok(ids.includes(id), id);
+  for (const id of ["text", "card", "param", "heading", "divider"]) assert.ok(ids.includes(id), id);
 });
 
 test("パーツの id は link 以外・重なり不可、設定欄に id / part は使えない", () => {
@@ -61,19 +61,16 @@ test("パラメーター付きリンク：{q} / %s を置き換え、なけれ�
   assert.equal(fillTemplate("https://s.example/?id=", "x"), "https://s.example/?id=x");
 });
 
-test("ヤマトのウィジェットは、追跡パーツ入りのリンク集に移す（大きさ・色・履歴を引き継ぐ）", () => {
-  const old = { id: "y1", type: "yamato", title: "", size: "s", rows: 1, accent: "#ff0000", recent: [{ number: "123456789012", at: 5 }, { number: "x" }] };
-  const next = migrateYamatoWidget(old, { title: "荷物の追跡" });
-  assert.equal(next.type, "links");
-  assert.equal(next.title, "荷物の追跡");
-  assert.equal(next.size, "s");
-  assert.equal(next.accent, "#ff0000");
-  assert.equal(next.recent, undefined);
-  assert.deepEqual(next.items, [{ id: "y1-tracking", part: "yamato", recent: [{ number: "123456789012", at: 5 }] }]);
-  const kept = migrateYamatoWidget({ ...old, title: "宅配便" });
-  assert.equal(kept.title, "宅配便");
-  const links = { id: "l", type: "links", items: [] };
-  assert.equal(migrateYamatoWidget(links), links);
-  // 移したあとの items は normalizeItems を通しても消えない
-  assert.equal(normalizeItems(next.items, { safeUrl, uid }).length, 1);
+test("なくした荷物の追跡は、読み込むときに捨てる", () => {
+  assert.ok(!listLinkParts().some((p) => p.id === "yamato"));
+  // パーツとして入っていたものは消え、ほかのリンクは残る
+  const items = [{ id: "a", url: "https://example.com/" }, { id: "y", part: "yamato", recent: [] }];
+  assert.deepEqual(normalizeItems(items, { safeUrl, uid }).map((i) => i.id), ["a"]);
+  // 古いウィジェットと、追跡だけが入っていたリンク集は丸ごと捨てる
+  assert.equal(isRemovedWidget({ id: "w", type: "yamato", recent: [] }), true);
+  assert.equal(isRemovedWidget({ id: "l", type: "links", items: [{ id: "y", part: "yamato" }] }), true);
+  // ほかのものが入っているリンク集や、空のリンク集は残す
+  assert.equal(isRemovedWidget({ id: "l", type: "links", items }), false);
+  assert.equal(isRemovedWidget({ id: "e", type: "links", items: [] }), false);
+  assert.equal(isRemovedWidget({ id: "n", type: "note" }), false);
 });

@@ -3,20 +3,39 @@
  * widgets/link-parts.js — 「リンク集」ウィジェットの中に並べる部品（リンクパーツ）の仕組み
  *
  * リンク集（type: "links"）の items には、リンク 1 つずつのほかに、見出し・区切り線・カード・
- * 入力欄つきリンク・荷物の追跡（ヤマト運輸）などの「パーツ」を混ぜて並べられる。
+ * 入力欄つきリンクなどの「パーツ」を混ぜて並べられる。
  *
  *   { "id": "…", "url": "https://…", "title": "…" }               ← part を省略：アイコン付きクイックリンク
  *   { "id": "…", "part": "heading", "text": "社内システム" }      ← 見出し
- *   { "id": "…", "part": "yamato", "recent": [] }                  ← 荷物の追跡（ヤマト運輸）
  *
  * パーツもウィジェットと同じく、マニフェストを registerLinkPart() で登録するだけで増やせる（WIDGET.md）。
  * 画面に関わらない関数だけを置いているので、tests/ から直接テストできる。
  */
 import { FIELD_TYPES, fieldValue } from "./registry.js";
-import { normalizeRecent } from "../yamato.js";
 
 /** part を省略したリンク（これまでのリンク集のリンク）の種類名 */
 export const LINK_PART = "link";
+
+/**
+ * 以前あって、なくしたパーツ。保存データに残っていても、読み込むときに捨てる。
+ *   yamato  荷物の追跡（ヤマト運輸）
+ */
+export const REMOVED_PARTS = ["yamato"];
+
+/** 以前あって、なくしたウィジェットの種類（読み込むときに捨てる） */
+export const REMOVED_WIDGET_TYPES = ["yamato"];
+
+/**
+ * 読み込むときに、このウィジェットを丸ごと捨てるか。
+ * なくした種類のウィジェットと、なくしたパーツだけが入っていたリンク集を捨てる。
+ * @param {any} widget
+ */
+export function isRemovedWidget(widget) {
+  if (!widget || typeof widget !== "object") return false;
+  if (REMOVED_WIDGET_TYPES.includes(widget.type)) return true;
+  const items = widget.type === "links" && Array.isArray(widget.items) ? widget.items : [];
+  return items.length > 0 && items.every((item) => REMOVED_PARTS.includes(item?.part));
+}
 
 const ID_PATTERN = /^[a-z][a-z0-9-]{1,30}$/;
 
@@ -118,6 +137,7 @@ export function normalizeItems(items, { safeUrl, uid }) {
       out.push({ ...rest, id });
       continue;
     }
+    if (REMOVED_PARTS.includes(type)) continue; // なくしたパーツ（荷物の追跡など）は捨てる
     const part = getLinkPart(type);
     const next = { ...item, id, part: type };
     if (part) {
@@ -153,23 +173,4 @@ export function itemUrl(item, safeUrl) {
   if (type === LINK_PART) return safeUrl(item.url);
   const part = getLinkPart(type);
   return part?.url ? safeUrl(part.url(item)) : null;
-}
-
-/**
- * 古い「荷物の追跡（ヤマト運輸）」ウィジェット（type: "yamato"）を、
- * 「荷物の追跡」パーツを 1 つ入れた「リンク集」ウィジェットに置き換える。
- * 幅・高さ・色・見出し・最近調べた番号は引き継ぐ。
- * @param {any} widget
- * @param {{ title?: string }} [options]  見出しがないときに付ける名前
- */
-export function migrateYamatoWidget(widget, { title = "" } = {}) {
-  if (!widget || widget.type !== "yamato") return widget;
-  const { recent, type, ...rest } = widget;
-  return {
-    ...rest,
-    type: "links",
-    title: typeof widget.title === "string" && widget.title.trim() ? widget.title : title,
-    view: "list",
-    items: [{ id: `${widget.id || "yamato"}-tracking`, part: "yamato", recent: normalizeRecent(recent) }],
-  };
 }
