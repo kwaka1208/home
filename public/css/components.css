@@ -1976,6 +1976,164 @@
   .status-chip--unknown, .status-select--unknown { color: var(--color-text-muted); }
   .status-select option { color: var(--color-text); }
 
+  /* ---------- カレンダー（日めくり・週間・月間） ---------- */
+  .widget--datebook .widget__body { display: flex; flex-direction: column; }
+  .cal {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-height: 0;
+    container-type: inline-size;
+  }
+  .cal__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-2); }
+  .cal__nav { display: flex; align-items: center; gap: var(--space-1); min-width: 0; }
+  .cal__title {
+    margin: 0;
+    font-size: var(--font-size-md);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .cal__today { margin-left: var(--space-1); }
+  .cal__views {
+    display: inline-flex;
+    padding: 2px;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-muted);
+  }
+  .cal__view {
+    min-width: 2em;
+    padding: 0 var(--space-2);
+    border: 0;
+    border-radius: calc(var(--radius-sm) - 2px);
+    background: transparent;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-bold);
+    line-height: 1.9;
+    cursor: pointer;
+  }
+  .cal__view:hover { color: var(--color-text); }
+  .cal__view[aria-pressed="true"] { background: var(--color-surface); color: var(--color-text); box-shadow: 0 0 0 var(--border-width) var(--color-border); }
+
+  /* 日付の色：日曜と祝日は赤、土曜は青（祝日は名前も出すので、色だけに頼らない） */
+  .cal-date--holiday { color: var(--color-danger); }
+  .cal-date--sat { color: var(--color-info); }
+  .cal-date--outside { opacity: 0.45; }
+  .cal-date__number { font-variant-numeric: tabular-nums; }
+  .cal-date--today .cal-date__number {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.9em;
+    height: 1.9em;
+    border-radius: 999px;
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+    font-weight: var(--font-weight-bold);
+  }
+
+  /* 日付のボタン（週間・月間） */
+  .cal-week__day, .cal-month__day {
+    min-width: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+  }
+  .cal-week__day:not(.cal-date--holiday):not(.cal-date--sat), .cal-month__day:not(.cal-date--holiday):not(.cal-date--sat) { color: var(--color-text); }
+  .cal-week__day:hover, .cal-month__day:hover { background: var(--color-surface-hover); }
+
+  /* 月間：週の数だけ行を並べ、残りの高さを分け合う */
+  .cal-month {
+    display: grid;
+    flex: 1 1 auto;
+    grid-auto-rows: minmax(1.9em, 1fr);
+    grid-template-rows: auto;
+    min-height: 0;
+  }
+  .cal-month__row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .cal-month__head { padding-bottom: var(--space-1); }
+  .cal-month__weekday { color: var(--color-text-muted); font-size: var(--font-size-xs); text-align: center; }
+  .cal-month__weekday.cal-date--holiday { color: var(--color-danger); }
+  .cal-month__weekday.cal-date--sat { color: var(--color-info); }
+  .cal-month__day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    padding: 0;
+    font-size: var(--font-size-sm);
+    overflow: hidden;
+  }
+  .cal-month__holiday { display: none; }
+  /* 幅に余裕があるときだけ、月間にも祝日の名前を出す */
+  @container (min-width: 520px) {
+    .cal-month__holiday {
+      display: block;
+      max-width: 100%;
+      overflow: hidden;
+      font-size: 0.625rem;
+      line-height: 1.3;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  /* 週間：7 日を横に並べる */
+  .cal-week {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cal-week__item { display: flex; min-width: 0; }
+  .cal-week__day {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--space-1);
+    padding: var(--space-2) 2px;
+    border: var(--border-width) solid var(--color-border);
+  }
+  .cal-week__weekday { font-size: var(--font-size-xs); }
+  .cal-week__day .cal-date__number { font-size: var(--font-size-lg); }
+  .cal-week__holiday {
+    font-size: 0.625rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+
+  /* 日めくり：その日を大きく */
+  .cal-day {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    text-align: center;
+  }
+  .cal-day:not(.cal-date--holiday):not(.cal-date--sat) { color: var(--color-text); }
+  .cal-day__number {
+    font-size: clamp(3rem, 22cqi, 6rem);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--font-weight-bold);
+    line-height: 1;
+  }
+  .cal-day__weekday { font-size: var(--font-size-md); font-weight: var(--font-weight-bold); }
+  .cal-day__holiday { font-size: var(--font-size-sm); font-weight: var(--font-weight-bold); }
+  .cal-day__meta { color: var(--color-text-muted); font-size: var(--font-size-xs); }
+
   /* ---------- ダイアログの中 ---------- */
   .dialog__fields, .dialog__addon-fields { display: grid; gap: var(--space-3); }
   .picker__search { margin-bottom: var(--space-2); }

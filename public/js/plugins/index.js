@@ -8,3 +8,4 @@
 import "./standard-parts.js";
 import "./announcement.js";
 import "./status.js";
+import "./datebook.js";
