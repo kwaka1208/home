@@ -169,6 +169,7 @@ tokens  <  base  <  layout  <  components  <  themes  <  custom
 | `.badge`, `.badge--info` / `--success` / `--warning` / `--danger` / `--neutral` | バッジ（カードのパーツ・お知らせの重要度） |
 | `.notice`, `.notice--important` / `--urgent`, `.notice__title`, `.notice__body` | お知らせ・掲示板の 1 件 |
 | `.status-item`, `.status-chip--ok` / `--warn` / `--down` / `--maintenance` / `--unknown` | ステータス一覧の 1 件 / 状況の表示 |
+| `.cal`, `.cal-date--holiday` / `--sat` / `--today` / `--outside` | カレンダー / 日付の種類（日曜・祝日、土曜、今日、ほかの月） |
 | `.role-badge`, `.tab__lock`, `.access-denied` | ヘッダーの権限の印 / 見られる人を指定したタブの 🔒 / 権限がないときの表示 |
 | `.link-list--list`, `.link-list--grid` | リンクのリスト表示 / タイル表示 |
 | `.link`, `.link__icon`, `.link__title`, `.link__desc` | リンク 1 件 |

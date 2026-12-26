@@ -35,7 +35,7 @@ team-dashboard のウィジェットは、組み込みのものも含めて、�
 ```
 public/js/widgets/registry.js … ウィジェットのレジストリ（マニフェストを検査して登録する）
 public/js/widgets/link-parts.js … リンク集のパーツのレジストリ
-public/js/plugins/            … 標準プラグイン（お知らせ・ステータス一覧・標準のリンクパーツ）
+public/js/plugins/            … 標準プラグイン（お知らせ・ステータス一覧・カレンダー・標準のリンクパーツ）
 public/addons/index.js        … 使うアドオンを import するだけのファイル
   └ public/addons/○○.js      … アドオン本体。registerWidgetPlugin({...}) や registerLinkPart({...}) で登録する
         ↓ 起動時に読み込む
@@ -388,7 +388,7 @@ state（画面の状態。1 つの JSON）
 | `public/js/app.js` | 画面のほとんど。組み込みのウィジェット（`BUILTIN_WIDGETS` もプラグインとして登録）、共通の枠、設定画面 |
 | `public/js/widgets/registry.js` | ウィジェットのレジストリ（マニフェストの検査・大きさ・設定欄の値・カタログ） |
 | `public/js/widgets/link-parts.js` | リンク集のパーツのレジストリ |
-| `public/js/plugins/` | 標準プラグイン（お知らせ・ステータス一覧・標準のリンクパーツ） |
+| `public/js/plugins/` | 標準プラグイン（お知らせ・ステータス一覧・カレンダー・標準のリンクパーツ） |
 | `public/js/addon-api.js` | アドオンの窓口（`registerWidgetPlugin()`・`registerLinkPart()`・以前の `registerWidget()`） |
 | `public/addons/index.js` | 使うアドオンの一覧（本家では空） |
 | `public/index.html` | 編集画面。アドオンの設定欄は `#addon-fields` に自動で入る |
